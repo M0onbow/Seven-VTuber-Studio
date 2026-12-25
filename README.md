@@ -11,13 +11,16 @@
 [![GSV.CPP / Edge-TTS](https://img.shields.io/badge/TTS-GSV.CPP%20Vulkan%20%7C%20Edge--TTS-2bc960?style=flat-square)](#语音引擎配置--tts-configuration)
 [![License: MIT (Code)](https://img.shields.io/badge/Code%20License-MIT-f3c969?style=flat-square)](#许可证与素材声明--license--assets-notice)
 
-[简体中文](#-核心特性) · [English](#-english-overview) · [快速开始](#-快速开始--quick-start) · [OBS 接入](#-obs-接入指南--obs-setup) · [版权与合规声明](#-许可证与素材声明--license--assets-notice)
+[简体中文](#-核心特性) · [English](#-english-overview) · [宣传视频](https://github.com/M0onbow/Seven-VTuber-Studio/releases/tag/v1.0.0) · [快速开始](#-快速开始--quick-start) · [OBS 接入](#-obs-接入指南--obs-setup) · [版权与合规声明](#-许可证与素材声明--license--assets-notice)
 
 </div>
 
 ---
 
 ## 实景预览 / Screenshots
+
+> **1080p 官方宣传片 / Official Promo Video (32s · 1920×1080 · 30fps)**
+> 前往 [**v1.0.0 Release**](https://github.com/M0onbow/Seven-VTuber-Studio/releases/tag/v1.0.0) 查看完整发布说明，或直接下载观看 [**seven-promo.mp4**](https://github.com/M0onbow/Seven-VTuber-Studio/releases/download/v1.0.0/seven-promo.mp4)（含完整音频与三层模式 / OBS 透明同步实录）。
 
 | 日系游戏风主控台（Main Console） | 可视化 1920×1080 场景编辑器（Scene Editor） |
 | :---: | :---: |
@@ -78,7 +81,7 @@ flowchart LR
 ### 1. 安装依赖 / Install Dependencies
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/M0onbow/Seven-VTuber-Studio.git
 cd Seven-VTuber-Studio
 pip install -r requirements.txt
 ```
