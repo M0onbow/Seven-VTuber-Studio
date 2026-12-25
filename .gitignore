@@ -1,0 +1,22 @@
+# Secrets & local auth (NEVER commit)
+.bili_auth.json
+.ai_proxy_auth.json
+.env
+.env.*
+
+# Runtime configs & personal uploads
+scenes.json
+scenes.*.bak.json
+ai_knowledge.json
+ai_knowledge.*.bak.json
+user_uploads/
+
+# Logs & caches
+logs/
+*.log
+.parts_trimmed_cache/
+__pycache__/
+*.py[cod]
+*.tmp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seven · 第七圣典｜直播间场景编辑器</title>
+  <link rel="stylesheet" href="/overlay.css?v=20261225v7c" />
+</head>
+<body>
+  <header id="editor-topbar" class="editor-only">
+    <div class="tb-left">
+      <div class="tb-brand">
+        <img class="tb-logo" src="/overlay_assets/ref_tsuki/seven_anime_logo.png" alt="Seven" />
+        <div class="tb-brand-copy">
+          <strong>直播间场景编辑器</strong>
+          <small>SEVEN / SCENE EDITOR</small>
+        </div>
+        <span class="tb-version"><b>V7</b></span>
+      </div>
+
+      <div id="scene-tabs" class="scene-tabs" aria-label="直播场景"></div>
+
+      <button id="btn-new-scene" class="ed-btn" title="新建场景">＋ 新建</button>
+      <button id="btn-rename-scene" class="ed-btn" title="重命名当前场景">重命名</button>
+      <button id="btn-dup-scene" class="ed-btn" title="复制当前场景">复制</button>
+      <button id="btn-del-scene" class="ed-btn danger" title="删除当前场景">删除</button>
+    </div>
+
+    <div class="tb-right">
+      <button id="btn-undo" class="ed-btn" title="撤销上一步 (Ctrl+Z)">↶ 撤销</button>
+      <button id="btn-reset-scene" class="ed-btn">重置默认</button>
+      <button id="btn-save-sync" class="ed-btn primary">
+        <span class="save-star" aria-hidden="true">✦</span>
+        保存并同步 OBS
+      </button>
+      <span id="ed-toast" class="ed-toast" role="status" aria-live="polite"></span>
+    </div>
+  </header>
+
+  <div id="editor-workspace">
+    <aside id="editor-sidebar" class="editor-only">
+      <div class="ed-sidebar-banner" aria-hidden="true">
+        <div class="ed-sb-pattern"></div>
+        <div class="ed-sb-slash"></div>
+        <img class="ed-sb-moon" src="/overlay_assets/ref_tsuki/vfx_blue_moon_sphere.png" alt="" />
+        <img class="ed-sb-crystal" src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal.png" alt="" />
+        <img class="ed-sb-stars" src="/overlay_assets/ref_tsuki/vfx_star_cross.png" alt="" />
+        <img class="ed-sb-char" src="/overlay_assets/ref_tsuki/ciel_blue_action.png" alt="" />
+        <div class="ed-sb-copy">
+          <span class="ed-sb-tag">✦ STAGE STUDIO</span>
+          <div class="ed-sb-title">舞台编排</div>
+          <div class="ed-sb-sub">1920 × 1080 所见即所得</div>
+        </div>
+      </div>
+      <div class="ed-group">
+        <div class="ed-title">
+          <span class="ed-index"><b>01</b></span>
+          <span>三分区框架与配色</span>
+          <small>FRAME</small>
+        </div>
+
+        <label class="ed-row">
+          <span>主题配色</span>
+          <select id="ed-theme" class="ed-input">
+            <option value="seven_cobalt">苍蓝圣典 (Seven 本命)</option>
+            <option value="warm_gold">暖金和风 (原直播间风)</option>
+            <option value="crimson_subtle">朱红圣典</option>
+            <option value="blue_moon">苍蓝满月</option>
+            <option value="white_clean">极简白线</option>
+          </select>
+        </label>
+
+        <label class="ed-check">
+          <input id="ed-split-enabled" type="checkbox" checked />
+          <span>开启左右分区（主区 / 侧栏）</span>
+        </label>
+
+        <label class="ed-row">
+          <span>主区宽度 <b id="ed-split-val">80.5%</b></span>
+          <input id="ed-split-pct" type="range" min="65" max="88" step="0.5" value="80.5" />
+        </label>
+
+        <label class="ed-check">
+          <input id="ed-bottom-enabled" type="checkbox" checked />
+          <span>开启底部栏（手柄 / 键盘 / 音乐 / 文字）</span>
+        </label>
+
+        <label class="ed-row">
+          <span>主画面高度 <b id="ed-main-h-val">86.0%</b></span>
+          <input id="ed-main-h" type="range" min="70" max="94" step="0.5" value="86.0" />
+        </label>
+
+        <label class="ed-row">
+          <span>弹幕区高度 <b id="ed-chat-h-val">54%</b></span>
+          <input id="ed-chat-h" type="range" min="30" max="75" step="1" value="54" />
+        </label>
+
+        <label class="ed-row">
+          <span>侧栏位置</span>
+          <select id="ed-corner" class="ed-input">
+            <option value="right">右侧（上弹幕 / 下皮套）</option>
+            <option value="left">左侧（上弹幕 / 下皮套）</option>
+          </select>
+        </label>
+
+        <label class="ed-check">
+          <input id="ed-ornaments" type="checkbox" checked />
+          <span>显示边角花纹装饰</span>
+        </label>
+      </div>
+
+      <div class="ed-group">
+        <div class="ed-title">
+          <span class="ed-index"><b>02</b></span>
+          <span>背景板与质感设置</span>
+          <small>CANVAS</small>
+        </div>
+
+        <div class="ed-zone-tabs" id="bg-zone-tabs">
+          <button class="ed-zone-tab active" data-zone="sidebar">侧栏底板</button>
+          <button class="ed-zone-tab" data-zone="bottom">底部栏底板</button>
+          <button class="ed-zone-tab" data-zone="main">主区底板</button>
+        </div>
+
+        <label class="ed-row">
+          <span>底板预设</span>
+          <select id="ed-zone-bg" class="ed-input">
+            <option value="">默认透明 / 主题色</option>
+            <optgroup label="── Seven · 官方场景 ──">
+              <option value="/overlay_assets/ref_tsuki/bg_official_night_sky.png">星月夜空</option>
+              <option value="/overlay_assets/ref_tsuki/bg_official_mansion_foyer.png">洋馆玄关</option>
+              <option value="/overlay_assets/ref_tsuki/bg_official_penthouse_night.png">高层公寓 · 夜</option>
+              <option value="/overlay_assets/ref_tsuki/bg_official_ruined_hall.png">残破圣堂</option>
+              <option value="/overlay_assets/ref_tsuki/bg_official_souya_street.png">总耶街道</option>
+            </optgroup>
+            <optgroup label="── 型月 / 和风精选背景 ──">
+              <option value="/overlay_assets/bg_autumn.png">秋庭金叶 (暖金默认)</option>
+              <option value="/overlay_assets/bg_tatami.png">远野和室 (昼)</option>
+              <option value="/overlay_assets/bg_tatami_sunset.png">远野和室 (夕阳)</option>
+              <option value="/overlay_assets/bg_blue_moon.png">苍蓝满月 (夜)</option>
+              <option value="/overlay_assets/bg_crimson_moon.png">红月枫叶 (战斗)</option>
+              <option value="/overlay_assets/bg_classroom_sunset.png">黄昏教室</option>
+              <option value="/overlay_assets/bg_school_gate.png">学校正门</option>
+              <option value="/overlay_assets/bg_mansion_hall.png">洋馆大厅</option>
+              <option value="/overlay_assets/bg_mansion_lounge.png">洋馆客厅</option>
+              <option value="/overlay_assets/bg_night_mansion.png">夜色洋馆</option>
+              <option value="/overlay_assets/bg_dark_stage.png">深邃舞台</option>
+              <option value="/overlay_assets/bg_paper_vintage.png">复古羊皮纸</option>
+            </optgroup>
+            <optgroup label="── 纯色与渐变 ──">
+              <option value="color:#0b0f17">纯色 · 深夜墨黑</option>
+              <option value="color:#1b1918">纯色 · 暖炭和风</option>
+              <option value="color:#161b26">纯色 · 静谧深蓝</option>
+              <option value="color:linear-gradient(135deg,#1e1b2e,#0f172a)">渐变 · 夜幕紫蓝</option>
+              <option value="color:linear-gradient(135deg,#2a1810,#140f0c)">渐变 · 琥珀木纹</option>
+              <option value="color:linear-gradient(135deg,#2a0f18,#12090d)">渐变 · 朱红圣典</option>
+            </optgroup>
+          </select>
+        </label>
+
+        <button id="btn-upload-zone-bg" class="ed-btn full">↑ 上传自定义底图</button>
+
+        <label class="ed-row">
+          <span>模糊 <b id="ed-bg-blur-val">0px</b></span>
+          <input id="ed-bg-blur" type="range" min="0" max="16" step="1" value="0" />
+        </label>
+
+        <label class="ed-row">
+          <span>亮度 <b id="ed-bg-bright-val">100%</b></span>
+          <input id="ed-bg-bright" type="range" min="30" max="130" step="5" value="100" />
+        </label>
+
+        <label class="ed-row">
+          <span>不透明 <b id="ed-bg-op-val">100%</b></span>
+          <input id="ed-bg-op" type="range" min="10" max="100" step="5" value="100" />
+        </label>
+      </div>
+
+      <div class="ed-group">
+        <div class="ed-title">
+          <span class="ed-index"><b>03</b></span>
+          <span>添加直播组件与元素</span>
+          <small>WIDGET</small>
+        </div>
+
+        <div class="ed-btn-grid">
+          <button id="btn-add-danmaku" class="ed-btn">＋ 弹幕框</button>
+          <button id="btn-add-bubble" class="ed-btn primary">＋ 翻译气泡</button>
+          <button id="btn-add-music" class="ed-btn">＋ 音乐播放</button>
+          <button id="btn-add-visualizer" class="ed-btn">＋ 音频波谱</button>
+          <button id="btn-add-clock" class="ed-btn">＋ 直播时钟</button>
+          <button id="btn-add-marquee" class="ed-btn">＋ 滚动公告</button>
+          <button id="btn-add-embed" class="ed-btn">＋ 网页插件</button>
+          <button id="btn-add-upload" class="ed-btn primary">＋ 上传图片</button>
+          <button id="btn-add-text" class="ed-btn">＋ 添加文字</button>
+        </div>
+
+        <div class="ed-sub">支持直接拖入本地图片到画布</div>
+        <div class="ed-palette-heading">
+          <span>✦ 快捷贴纸</span>
+          <small>STICKERS</small>
+        </div>
+        <div class="sticker-palette" id="sticker-palette"></div>
+      </div>
+
+      <div class="ed-sidebar-foot" aria-hidden="true">
+        <span>✦</span>
+        SEVEN · THE SEVENTH SCRIPTURE
+      </div>
+    </aside>
+
+    <div id="stage-viewport">
+      <div id="stage-scale-box">
+        <div id="stage" class="theme-warm_gold">
+          <div id="stage-main-bg" class="stage-bg"></div>
+
+          <div id="stage-bottom-bar" class="stage-bottom-bar">
+            <div id="stage-bottom-bg" class="stage-bg"></div>
+          </div>
+
+          <div id="stage-sidebar" class="stage-sidebar">
+            <div id="stage-sidebar-bg" class="stage-bg"></div>
+            <div class="sidebar-wash"></div>
+            <div id="stage-chat-divider" class="stage-chat-divider"></div>
+          </div>
+
+          <div id="drop-hint" class="drop-hint">
+            <span>✦ 松开鼠标即可上传并添加到画布</span>
+          </div>
+
+          <div id="stage-frame-border" class="stage-frame-border"></div>
+          <div id="stage-divider-line" class="stage-divider-line"></div>
+
+          <div id="stage-ornaments" class="stage-ornaments">
+            <div class="ornament tl"></div>
+            <div class="ornament tr"></div>
+            <div class="ornament bl"></div>
+            <div class="ornament br"></div>
+          </div>
+
+          <div id="stage-zone-guides" class="editor-only">
+            <div class="zone-label z-main">主画面区（画板 / 游戏）</div>
+            <div class="zone-label z-bottom">底部栏（手柄 · 键盘动作 · 音乐播放器 · 文字）</div>
+            <div class="zone-label z-chat">弹幕区（从上往下）</div>
+            <div class="zone-label z-avatar">虚拟形象区</div>
+          </div>
+
+          <div id="snap-line-x" class="snap-line x"></div>
+          <div id="snap-line-y" class="snap-line y"></div>
+
+          <div id="stage-items" class="stage-items"></div>
+
+          <div id="avatar-subtitle" class="avatar-subtitle">
+            <div id="avatar-subtitle-zh" class="bubble-zh"></div>
+            <div id="avatar-subtitle-ja" class="bubble-ja"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="item-inspector" class="editor-only hidden">
+        <div class="insp-row">
+          <span id="insp-type-label" class="insp-badge">图片</span>
+          <span id="insp-layer-label" class="insp-layer">层 1/1</span>
+          <div class="insp-sep"></div>
+          <button id="insp-up" class="ed-btn" title="图层上移一层">上移</button>
+          <button id="insp-down" class="ed-btn" title="图层下移一层">下移</button>
+          <button id="insp-front" class="ed-btn">置顶</button>
+          <button id="insp-back" class="ed-btn">置底</button>
+          <div class="insp-sep"></div>
+          <button id="align-left" class="ed-btn" title="左对齐">左</button>
+          <button id="align-cx" class="ed-btn" title="水平居中">水平中</button>
+          <button id="align-right" class="ed-btn" title="右对齐">右</button>
+          <button id="align-top" class="ed-btn" title="顶对齐">顶</button>
+          <button id="align-cy" class="ed-btn" title="垂直居中">垂直中</button>
+          <button id="align-bottom" class="ed-btn" title="底对齐">底</button>
+          <div class="insp-sep"></div>
+          <button id="insp-del" class="ed-btn danger">删除</button>
+        </div>
+
+        <div class="insp-row" id="insp-row-text" style="display:none;">
+          <input id="insp-text" class="ed-input" type="text" placeholder="文字内容" style="min-width:160px;flex:1;" />
+          <select id="insp-t-font" class="ed-input" title="字体"></select>
+          <input id="insp-t-font-custom" class="ed-input" type="text" placeholder="或输入本机字体名" style="width:115px;" />
+          <label class="insp-mini">
+            <span>字号</span>
+            <input id="insp-fontsize" type="range" min="0.6" max="8.0" step="0.05" value="1.5" />
+          </label>
+          <label class="insp-mini">
+            <span>颜色</span>
+            <input id="insp-color" type="color" value="#ffffff" />
+          </label>
+          <select id="insp-align" class="ed-input" title="文字对齐">
+            <option value="left">左对齐</option>
+            <option value="center">居中</option>
+            <option value="right">右对齐</option>
+          </select>
+          <label class="insp-mini">
+            <span>透明</span>
+            <input id="insp-t-opacity" type="range" min="0.1" max="1.0" step="0.05" value="1.0" />
+          </label>
+          <label class="insp-mini">
+            <span>旋转</span>
+            <input id="insp-t-rot" type="range" min="-180" max="180" step="1" value="0" />
+          </label>
+        </div>
+
+        <div class="insp-row" id="insp-row-image" style="display:none;">
+          <button id="insp-flipx" class="ed-btn">水平翻转</button>
+          <button id="insp-flipy" class="ed-btn">垂直翻转</button>
+          <button id="insp-shadow" class="ed-btn">投影</button>
+          <label class="insp-mini">
+            <span>透明</span>
+            <input id="insp-opacity" type="range" min="0.1" max="1.0" step="0.05" value="1.0" />
+          </label>
+          <label class="insp-mini">
+            <span>旋转</span>
+            <input id="insp-rot" type="range" min="-180" max="180" step="1" value="0" />
+          </label>
+          <label class="insp-mini">
+            <span>圆角</span>
+            <input id="insp-radius" type="range" min="0" max="50" step="1" value="0" />
+          </label>
+          <label class="insp-mini">
+            <span>亮度</span>
+            <input id="insp-bright" type="range" min="50" max="150" step="5" value="100" />
+          </label>
+          <label class="insp-mini">
+            <span>饱和</span>
+            <input id="insp-sat" type="range" min="0" max="200" step="5" value="100" />
+          </label>
+          <label class="insp-mini">
+            <span>裁上</span>
+            <input id="insp-crop-t" type="range" min="0" max="40" step="1" value="0" style="width:46px;" />
+          </label>
+          <label class="insp-mini">
+            <span>裁下</span>
+            <input id="insp-crop-b" type="range" min="0" max="40" step="1" value="0" style="width:46px;" />
+          </label>
+          <label class="insp-mini">
+            <span>裁左</span>
+            <input id="insp-crop-l" type="range" min="0" max="40" step="1" value="0" style="width:46px;" />
+          </label>
+          <label class="insp-mini">
+            <span>裁右</span>
+            <input id="insp-crop-r" type="range" min="0" max="40" step="1" value="0" style="width:46px;" />
+          </label>
+          <button id="insp-img-reset" class="ed-btn">重置裁剪滤镜</button>
+        </div>
+
+        <div class="insp-row" id="insp-row-widget" style="display:none;">
+          <select id="insp-w-style" class="ed-input" title="组件视觉风格">
+            <option value="seven_cobalt">苍蓝本命 (Seven v7)</option>
+            <option value="blue_gold">蓝白淡金 (气泡经典)</option>
+            <option value="bili_gray">B站灰玻璃</option>
+            <option value="warm_gold">暖金和风</option>
+            <option value="crimson">朱红圣典</option>
+            <option value="minimal">极简无框</option>
+          </select>
+
+          <select id="insp-w-music-theme" class="ed-input" title="音乐播放器样式" style="display:none;">
+            <option value="np_float">悬浮无框 · 纯圆旋转 (推荐)</option>
+            <option value="np_pure">纯极简无波谱 · 纯圆旋转</option>
+            <option value="np_capsule">轻磨砂胶囊 · 纯圆旋转</option>
+            <option value="np_ambient">封面氛围卡 · 纯圆旋转</option>
+          </select>
+
+          <select id="insp-w-music-viz" class="ed-input" title="内置频谱风格" style="display:none;">
+            <option value="bars">霓虹柱状 + 峰值点</option>
+            <option value="ring">封面外圈光环频谱</option>
+            <option value="wave">丝滑声波曲线</option>
+            <option value="none">关闭内置频谱</option>
+          </select>
+
+          <select id="insp-w-viz-style" class="ed-input" title="波谱样式" style="display:none;">
+            <option value="bars">霓虹柱状 + 峰值点</option>
+            <option value="wave">丝滑声波曲线</option>
+            <option value="ring">环形放射光环</option>
+          </select>
+
+          <label class="insp-mini" id="insp-w-viz-gain-wrap" style="display:none;">
+            <span>灵敏度</span>
+            <input id="insp-w-viz-gain" type="range" min="0.5" max="2.5" step="0.1" value="1.2" />
+          </label>
+          <label class="insp-mini" id="insp-w-viz-follow-wrap" style="display:none;">
+            <input id="insp-w-viz-follow" type="checkbox" checked />
+            <span>跟随封面主色</span>
+          </label>
+
+          <select id="insp-w-font" class="ed-input" title="字体"></select>
+          <input id="insp-w-font-custom" class="ed-input" type="text" placeholder="自定义字体名" style="width:105px;" />
+
+          <label class="insp-mini" id="insp-w-fontsize-wrap">
+            <span>字号</span>
+            <input id="insp-w-fontsize" type="range" min="10" max="120" step="1" value="14" />
+            <span id="insp-w-fontsize-val">14</span>
+          </label>
+          <label class="insp-mini" id="insp-w-cscale-wrap">
+            <span>整体缩放</span>
+            <input id="insp-w-cscale" type="range" min="0.4" max="3.0" step="0.05" value="1.0" />
+            <span id="insp-w-cscale-val">1.00x</span>
+          </label>
+          <label class="insp-mini" id="insp-w-lock-scale-wrap" title="勾选后拖四角同步缩放文字/头像/封面，拖四边仅调外框">
+            <input id="insp-w-lock-scale" type="checkbox" checked />
+            <span>角点整体缩放</span>
+          </label>
+          <label class="insp-mini" id="insp-w-color-wrap">
+            <span>颜色</span>
+            <input id="insp-w-color" type="color" value="#f3f4f6" />
+          </label>
+          <label class="insp-mini" id="insp-w-bubble-wrap">
+            <span>气泡底</span>
+            <input id="insp-w-bubble" type="range" min="0.1" max="1.0" step="0.05" value="0.72" />
+          </label>
+          <label class="insp-mini">
+            <span>透明</span>
+            <input id="insp-w-opacity" type="range" min="0.15" max="1.0" step="0.05" value="1.0" />
+          </label>
+
+          <input id="insp-w-text" class="ed-input" type="text" placeholder="公告内容" style="min-width:160px;display:none;" />
+          <label class="insp-mini" id="insp-w-speed-wrap" style="display:none;">
+            <span>速度</span>
+            <input id="insp-w-speed" type="range" min="6" max="30" step="1" value="14" />
+          </label>
+
+          <button id="insp-w-reset-clock" class="ed-btn" style="display:none;">重置开播计时</button>
+
+          <select id="insp-w-embed-preset" class="ed-input" style="display:none;" title="网页插件预设">
+            <option value="">快捷接入预设...</option>
+            <option value="http://localhost:9863/">本机 Now Playing 播放器 (9863)</option>
+            <option value="http://localhost:9863/lyric">本机 Now Playing 歌词 (9863)</option>
+            <option value="https://gamepadviewer.com/">Gamepad Viewer 手柄显示</option>
+          </select>
+          <input id="insp-w-url" class="ed-input" type="text" placeholder="输入网页插件 URL (如 http://localhost:9863/)" style="min-width:210px;display:none;" />
+          <label class="insp-mini" id="insp-w-scale-wrap" style="display:none;">
+            <span>缩放</span>
+            <input id="insp-w-scale" type="range" min="40" max="150" step="5" value="100" />
+          </label>
+          <button id="insp-w-reload" class="ed-btn" style="display:none;">刷新插件</button>
+        </div>
+
+        <div id="insp-row-bubble" class="insp-row" style="display:none;">
+          <select id="insp-bub-tail" class="ed-input" title="气泡尖角方向">
+            <option value="br">尖角：右下（指向右侧皮套）</option>
+            <option value="bl">尖角：左下（指向左侧皮套）</option>
+            <option value="none">无尖角（圆角卡片）</option>
+          </select>
+          <label class="insp-mini">
+            <input id="insp-bub-show-ja" type="checkbox" />
+            <span>下方附带小号日文原文</span>
+          </label>
+          <label class="insp-mini">
+            <input id="insp-bub-show-host" type="checkbox" />
+            <span>主播中文口述也显示</span>
+          </label>
+          <span class="insp-note">编辑态常驻预览；直播时仅在说话时弹出，播完 2.5 秒后自动淡出。</span>
+        </div>
+
+        <div id="insp-row-danmaku" style="display:none;flex-direction:column;gap:5px;">
+          <div class="insp-row">
+            <select id="insp-dm-layout" class="ed-input" title="弹幕排版模式">
+              <option value="double">排版：双行大头像</option>
+              <option value="compact">排版：紧凑单行</option>
+              <option value="minimal">排版：极简无框</option>
+            </select>
+            <label class="insp-mini">
+              <input id="insp-dm-avatar" type="checkbox" checked />
+              <span>头像</span>
+            </label>
+            <label class="insp-mini">
+              <span>头像大小</span>
+              <input id="insp-dm-avatar-size" type="range" min="20" max="44" step="1" value="30" />
+            </label>
+            <label class="insp-mini">
+              <span>昵称色</span>
+              <input id="insp-dm-user-color" type="color" value="#f5d08a" />
+            </label>
+            <label class="insp-mini">
+              <span>气泡色</span>
+              <input id="insp-dm-bg-color" type="color" value="#12141c" />
+            </label>
+            <label class="insp-mini">
+              <span>圆角</span>
+              <input id="insp-dm-radius" type="range" min="0" max="24" step="1" value="10" />
+            </label>
+            <label class="insp-mini">
+              <span>行距</span>
+              <input id="insp-dm-gap" type="range" min="2" max="16" step="1" value="5" />
+            </label>
+          </div>
+
+          <div class="insp-row">
+            <label class="insp-mini">
+              <input id="insp-dm-medal" type="checkbox" checked />
+              <span>粉丝牌</span>
+            </label>
+            <label class="insp-mini">
+              <input id="insp-dm-badges" type="checkbox" checked />
+              <span>大航海 / 房管</span>
+            </label>
+            <label class="insp-mini">
+              <input id="insp-dm-enter" type="checkbox" checked />
+              <span>进房欢迎</span>
+            </label>
+            <input id="insp-dm-welcome-tpl" class="ed-input" type="text" placeholder="欢迎文案（用 {user} 代表昵称）" style="min-width:170px;flex:1;" />
+            <label class="insp-mini">
+              <span>进房淡出</span>
+              <select id="insp-dm-enter-fade" class="ed-input">
+                <option value="0">常驻</option>
+                <option value="10">10秒</option>
+                <option value="20">20秒</option>
+                <option value="30">30秒</option>
+              </select>
+            </label>
+            <label class="insp-mini">
+              <span>条数</span>
+              <input id="insp-dm-max" type="range" min="6" max="30" step="1" value="20" style="width:48px;" />
+              <span id="insp-dm-max-val">20</span>
+            </label>
+            <label class="insp-mini">
+              <span>消息渐隐</span>
+              <select id="insp-dm-fade" class="ed-input">
+                <option value="0">常驻</option>
+                <option value="10">10秒</option>
+                <option value="20">20秒</option>
+                <option value="30">30秒</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input id="hidden-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
+  <script type="module" src="/overlay.js"></script>
+</body>
+</html>

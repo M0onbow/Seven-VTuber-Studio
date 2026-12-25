@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e42b8">
+  <title>Seven · 蒼月の第七聖典</title>
+  <script>
+    if (new URLSearchParams(location.search).get('obs') === '1') {
+      document.documentElement.classList.add('obs');
+    }
+  </script>
+  <link rel="stylesheet" href="/style.css?v=20261225v8">
+</head>
+<body>
+  <script>
+    if (document.documentElement.classList.contains('obs')) {
+      document.body.classList.add('obs-mode');
+    }
+  </script>
+
+  <div class="stage-art" aria-hidden="true">
+    <div class="sky-light"></div>
+    <div class="sky-halftone"></div>
+    <div class="sky-band sky-band-back"></div>
+    <div class="sky-band sky-band-front"></div>
+    <div class="sky-band sky-band-gold"></div>
+    <div class="sky-band sky-band-white"></div>
+
+    <div class="depth-layer sky-shards" data-depth="13">
+      <img src="/overlay_assets/ref_tsuki/vfx_glass_shards_a.png" alt="">
+    </div>
+    <div class="depth-layer sky-blades" data-depth="19">
+      <img src="/overlay_assets/ref_tsuki/weapon_flying_blades.png" alt="">
+    </div>
+    <div class="depth-layer sky-scripture" data-depth="8">
+      <img src="/overlay_assets/ref_tsuki/weapon_scripture_blade_alt.png" alt="">
+    </div>
+    <div class="depth-layer crystal crystal-a" data-depth="25">
+      <img src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal.png" alt="">
+    </div>
+    <div class="depth-layer crystal crystal-b" data-depth="16">
+      <img src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal_tall.png" alt="">
+    </div>
+    <div class="depth-layer crystal crystal-c" data-depth="29">
+      <img src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal.png" alt="">
+    </div>
+    <div class="depth-layer glass-cube" data-depth="32">
+      <img src="/overlay_assets/ref_tsuki/vfx_glass_cube.png" alt="">
+    </div>
+    <div class="depth-layer sky-stars" data-depth="10">
+      <img src="/overlay_assets/ref_tsuki/vfx_star_cross.png" alt="">
+    </div>
+
+    <i class="sky-spark spark-a">✦</i>
+    <i class="sky-spark spark-b">✦</i>
+    <i class="sky-spark spark-c">✦</i>
+    <i class="sky-spark spark-d">✦</i>
+    <i class="sky-spark spark-e">✦</i>
+  </div>
+
+  <canvas id="stage-canvas" aria-label="Seven 虚拟形象舞台"></canvas>
+
+  <div id="obs-speech-bubble" aria-live="polite">
+    <div id="obs-bubble-zh"></div>
+    <div id="obs-bubble-ja"></div>
+  </div>
+
+  <div id="loading-overlay">
+    <div class="loading-emblem">
+      <img class="loading-moon" src="/overlay_assets/ref_tsuki/vfx_blue_moon_sphere.png" alt="">
+      <img class="loading-logo" src="/overlay_assets/ref_tsuki/seven_anime_logo.png" alt="Seven">
+      <div class="loading-title">蒼月の第七聖典</div>
+      <div class="loading-track"><div id="loader-bar"></div></div>
+      <div id="loader-text">0 / 38</div>
+    </div>
+  </div>
+
+  <header id="status-bar">
+    <div class="brand-group">
+      <div class="brand-mark">
+        <img src="/overlay_assets/ref_tsuki/seven_anime_logo.png" alt="Seven · ナナコ">
+        <span class="brand-glint" aria-hidden="true">✦</span>
+      </div>
+      <div class="mode-indicator">
+        <span class="signal-dot"></span>
+        <span id="studio-mode-badge" class="live">半自动</span>
+      </div>
+    </div>
+
+    <div class="mode-rail" aria-label="工作模式">
+      <button id="mode-btn-semi" type="button" class="mode-btn active" data-mode="semi" title="鼠标跟随 + 仅口述主播本人弹幕">
+        <span class="mode-symbol" aria-hidden="true">◆</span><span>半自动</span>
+      </button>
+      <button id="mode-btn-auto" type="button" class="mode-btn" data-mode="auto" title="鼠标跟随 + 主播优先口述 + 本地 FAQ / AI 自动回复">
+        <span class="mode-symbol" aria-hidden="true">✦</span><span>全自动</span>
+      </button>
+      <button id="mode-btn-mocap" type="button" class="mode-btn" data-mode="mocap" title="摄像头面捕 + 麦克风对口型">
+        <span class="mode-symbol" aria-hidden="true">◉</span><span>面捕</span>
+      </button>
+    </div>
+
+    <div class="top-status">
+      <div class="tracking-status">
+        <span class="tracking-jewel" aria-hidden="true"></span>
+        <span id="drive-badge">智能待机 + 鼠标追视</span>
+      </div>
+      <div class="voice-status">
+        <span class="acoustic-wave" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </span>
+        <span id="gsv-engine-badge">GSV.CPP 启动中</span>
+        <span class="speaking-caption">发声中</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-avatar-stop" type="button" title="立即停止皮套语音并清空口述队列">
+        <span class="black-keys" aria-hidden="true">
+          <img src="/overlay_assets/ref_tsuki/weapon_black_key.png" alt="">
+          <img src="/overlay_assets/ref_tsuki/weapon_black_key_cross.png" alt="">
+        </span>
+        <span>停止发声</span>
+      </button>
+      <button id="btn-toggle-dock" type="button" title="收起 / 展开右侧控制台 (H，Shift+H 隐藏全部界面)" aria-label="收起或展开右侧控制台">
+        <span class="dock-toggle-mark" aria-hidden="true">❯</span>
+        <kbd>H</kbd>
+      </button>
+    </div>
+  </header>
+
+  <div class="stage-signature" aria-hidden="true">
+    <div class="signature-name">Seven<span>✦</span></div>
+    <div class="signature-ribbon"><b>七</b> 蒼月の第七聖典</div>
+  </div>
+
+  <nav id="quick-exp-bar" aria-label="表情制御">
+    <div class="exp-heading">
+      <span>表情制御</span>
+      <b aria-hidden="true">✦</b>
+    </div>
+
+    <div class="exp-list">
+      <button id="exp-happy" type="button" class="exp-btn" data-exp="happy" title="开心 · 1">
+        <kbd>1</kbd><span class="exp-emblem happy" aria-hidden="true">✿</span><span>开心</span>
+      </button>
+      <button id="exp-serious" type="button" class="exp-btn" data-exp="serious" title="认真 · 2">
+        <kbd>2</kbd><span class="exp-emblem serious" aria-hidden="true">◆</span><span>认真</span>
+      </button>
+      <button id="exp-smug" type="button" class="exp-btn" data-exp="smug" title="坏笑 · 3">
+        <kbd>3</kbd><span class="exp-emblem smug" aria-hidden="true">♠</span><span>坏笑</span>
+      </button>
+      <button id="exp-aggrieved" type="button" class="exp-btn" data-exp="aggrieved" title="委屈 · 4">
+        <kbd>4</kbd><span class="exp-emblem aggrieved" aria-hidden="true"></span><span>委屈</span>
+      </button>
+      <button id="exp-sweat" type="button" class="exp-btn" data-exp="sweat" title="尴尬 · 5">
+        <kbd>5</kbd><span class="exp-emblem sweat" aria-hidden="true">⁝</span><span>尴尬</span>
+      </button>
+      <button id="exp-angry" type="button" class="exp-btn" data-exp="angry" title="生气 · 6">
+        <kbd>6</kbd><span class="exp-emblem angry" aria-hidden="true">✹</span><span>生气</span>
+      </button>
+      <button id="exp-deadpan" type="button" class="exp-btn" data-exp="deadpan" title="无语 · 7">
+        <kbd>7</kbd><span class="exp-emblem deadpan" aria-hidden="true">•••</span><span>无语</span>
+      </button>
+      <button id="exp-carrot" type="button" class="exp-btn" data-exp="carrot" title="胡萝卜 · 8">
+        <kbd>8</kbd><span class="exp-emblem carrot" aria-hidden="true"></span><span>胡萝卜</span>
+      </button>
+      <button id="exp-reset" type="button" class="exp-btn active" title="恢复常态 · 0">
+        <kbd>0</kbd><span class="exp-emblem normal" aria-hidden="true">✦</span><span>常态</span>
+      </button>
+    </div>
+    <div id="ciel-live-emo-label">当前表情：默认常态</div>
+  </nav>
+
+  <aside id="ciel-ration-card" title="シエル先輩の特製カレー" tabindex="0" aria-label="希耶尔学姐的特制咖喱">
+    <div class="pendant-chain"></div>
+    <div class="pendant-body">
+      <img class="pendant-image" src="/overlay_assets/tsuki_ciel_emblem.png" alt="希耶尔月夜吊坠">
+      <span class="pendant-glint" aria-hidden="true">✦</span>
+    </div>
+    <div class="ration-secret">
+      <img src="/overlay_assets/curry_rice.png" alt="特制咖喱">
+      <span>本日のカレー <b>✦</b></span>
+    </div>
+  </aside>
+
+  <aside id="control-dock" aria-label="配信管制">
+    <div class="dock-banner" data-chapter="drive">
+      <div class="banner-pattern"></div>
+      <div class="banner-slash"></div>
+      <img class="banner-moon" src="/overlay_assets/ref_tsuki/vfx_blue_moon_sphere.png" alt="">
+      <img class="banner-crystal" src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal_tall.png" alt="">
+      <img class="banner-crystal banner-crystal-small" src="/overlay_assets/ref_tsuki/vfx_sapphire_crystal.png" alt="">
+      <div class="banner-visual" aria-hidden="true">
+        <img class="banner-character" src="/overlay_assets/ref_tsuki/ciel_scripture_action.png" alt="">
+        <img class="banner-curry" src="/overlay_assets/curry_rice.png" alt="">
+      </div>
+      <div class="banner-copy">
+        <div class="banner-chapter"><span>✦</span> 第<span class="chapter-number">二</span>章</div>
+        <div class="banner-title">配信管制</div>
+        <div class="banner-subtitle">驱动与校准</div>
+      </div>
+      <img class="banner-stars" src="/overlay_assets/ref_tsuki/vfx_star_cross.png" alt="">
+      <span class="banner-index" aria-hidden="true">07</span>
+    </div>
+
+    <div class="dock-tabs" aria-label="控制台章节">
+      <button type="button" class="dock-tab" data-sm-tab="voice" data-tab="voice">
+        <img src="/overlay_assets/ref_tsuki/crest_roman_1.png" alt=""><span>语音</span>
+      </button>
+      <button type="button" class="dock-tab active" data-sm-tab="drive" data-tab="drive">
+        <img src="/overlay_assets/ref_tsuki/crest_roman_2.png" alt=""><span>驱动</span>
+      </button>
+      <button type="button" class="dock-tab" data-sm-tab="live" data-tab="live">
+        <img src="/overlay_assets/ref_tsuki/crest_roman_3.png" alt=""><span>直播</span>
+      </button>
+      <button type="button" class="dock-tab" data-sm-tab="monitor" data-tab="monitor">
+        <img src="/overlay_assets/ref_tsuki/crest_roman_4.png" alt=""><span>监测</span>
+      </button>
+      <button type="button" class="dock-tab" data-sm-tab="kb" data-tab="kb">
+        <img src="/overlay_assets/ref_tsuki/crest_roman_5.png" alt=""><span>知识</span>
+      </button>
+    </div>
+
+    <div class="dock-content">
+      <div class="dock-panel" data-sm-pane="voice" data-panel="voice">
+        <section class="game-card">
+          <div class="section-heading">
+            <img class="section-weapon" src="/overlay_assets/ref_tsuki/weapon_scripture_cannon.png" alt="">
+            <span class="section-no">01</span>
+            <h2>发声与快捷台词</h2>
+            <button id="btn-gsv-restart" type="button" class="minor" title="重启 GSV.CPP Vulkan 后端">重启 GSV</button>
+          </div>
+          <div class="card-body">
+            <div id="studio-mode-desc" class="notice">鼠标跟随 + 仅口述主播本人弹幕（支持手机发 /半自动 /全自动 /面捕 远程切换）</div>
+            <span id="gsv-preset-info" class="hint">预设加载中...</span>
+            <div id="studio-host-box">
+              <h3>快捷台词</h3>
+              <div class="emotion-grid">
+                <button type="button" class="emo-btn" data-emo="happy">开心</button>
+                <button type="button" class="emo-btn" data-emo="serious">认真</button>
+                <button type="button" class="emo-btn" data-emo="smug">坏笑</button>
+                <button type="button" class="emo-btn" data-emo="aggrieved">委屈</button>
+                <button type="button" class="emo-btn" data-emo="sweat">尴尬</button>
+                <button type="button" class="emo-btn" data-emo="angry">生气</button>
+                <button type="button" class="emo-btn" data-emo="deadpan">无语</button>
+                <button type="button" class="emo-btn" data-emo="default">常态</button>
+              </div>
+              <div class="row">
+                <input id="input-host-speak" type="text" placeholder="输入台词，如 [坏笑] 学姐又在吃咖喱了~">
+                <button id="btn-host-speak" type="button" class="primary">发声</button>
+              </div>
+              <div id="studio-auto-uids" class="hint">自动白名单 UID：连接直播间后自动识别登录号与房主</div>
+              <input id="input-host-uids" type="text" placeholder="追加主播小号 UID（逗号分隔）">
+              <div class="row">
+                <select id="select-host-speak-mode" aria-label="主播口述方式">
+                  <option value="all_except_skip">全部口述（# / // 跳过）</option>
+                  <option value="prefix_only">仅指定前缀触发</option>
+                </select>
+                <input id="input-host-prefix" type="text" value="!" placeholder="触发前缀如 !">
+              </div>
+              <label class="check" title="开启后，全自动模式下主播本人发送的弹幕也会由皮套中文代口（默认关闭，仅半自动代口）">
+                <input id="chk-auto-host-speak" type="checkbox">全自动模式下允许主播代口（中文）
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">02</span>
+            <h2>主播与皮套发声</h2>
+          </div>
+          <div class="card-body">
+            <select id="select-avatar-engine" aria-label="皮套语音引擎">
+              <option value="gsv_cpp">GSV.CPP 本地 Vulkan（中/日双预设 + Edge兜底）</option>
+              <option value="edge">Edge-TTS（免费轻量）</option>
+              <option value="gptsovits">GPT-SoVITS 自定义 API</option>
+              <option value="http_tts">Fish Speech / CosyVoice / 自定义 HTTP</option>
+              <option value="openai_tts">OpenAI 兼容 TTS API</option>
+              <option value="sapi">Windows 本地 SAPI（离线）</option>
+            </select>
+            <div id="avatar-tts-gsv-row" class="stack">
+              <label class="number-row">超时兜底（秒）<input id="input-gsv-timeout" type="number" min="3" max="30" step="1" value="8"></label>
+              <label class="check"><input id="chk-gsv-opt" type="checkbox" checked>实时提速(v5turbo+cut0)</label>
+            </div>
+            <div id="avatar-tts-extra-box" class="stack" style="display:none">
+              <input id="input-avatar-api-url" type="text" placeholder="接口地址，如本地 TTS 服务地址">
+              <div id="avatar-tts-openai-row" class="stack" style="display:none">
+                <input id="input-avatar-model" type="text" value="tts-1" placeholder="TTS 模型名">
+                <div class="row">
+                  <input id="input-avatar-apikey" type="password" placeholder="TTS API Key（留空复用 AI Key）">
+                  <button id="btn-avatar-save-key" type="button">存 Key</button>
+                </div>
+              </div>
+              <div id="avatar-tts-local-row" class="stack">
+                <input id="input-avatar-ref" type="text" placeholder="参考音频路径 (ref_audio_path)">
+                <input id="input-avatar-prompt" type="text" placeholder="参考文本 (prompt_text)">
+              </div>
+            </div>
+            <div class="row">
+              <input id="input-avatar-voice" type="text" value="zh-CN-XiaoyiNeural" placeholder="音色 / 说话人" list="avatar-voice-datalist">
+              <button id="btn-avatar-fetch-voices" type="button">拉取音色</button>
+            </div>
+            <datalist id="avatar-voice-datalist"></datalist>
+            <select id="select-avatar-voice-picker" aria-label="选择皮套音色" style="display:none"></select>
+            <label class="range-row">语速<input id="slider-avatar-rate" type="range" min="0.7" max="1.5" step="0.05" value="1.0"><span id="val-avatar-rate">1.00x</span></label>
+            <div class="duo">
+              <button id="btn-avatar-test-tts" type="button" class="primary">试听中文预设</button>
+              <button id="btn-avatar-test-ja" type="button">试听日文预设</button>
+            </div>
+            <div id="avatar-tts-result" class="result"></div>
+            <h3>翻译气泡</h3>
+            <label class="check"><input id="chk-bubble-enabled" type="checkbox" checked>OBS 中文翻译气泡</label>
+            <label class="check"><input id="chk-avatar-monitor" type="checkbox">主控台监听（防回音）</label>
+            <label class="check"><input id="chk-bubble-show-ja" type="checkbox">附带小号日文原文</label>
+            <label class="check"><input id="chk-bubble-show-host" type="checkbox">主播中文也弹气泡</label>
+            <label class="check"><input id="chk-bubble-obs-avatar" type="checkbox">同时在 ?obs=1 皮套源显示气泡（默认关）</label>
+            <label class="range-row">默认字号<input id="slider-bubble-size" type="range" min="14" max="38" step="1" value="22"><span id="val-bubble-size">22px</span></label>
+            <button id="btn-open-bubble-editor" type="button">在场景编辑器中调整翻译气泡位置</button>
+          </div>
+        </section>
+
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">03</span>
+            <h2>观众弹幕播报</h2>
+            <span id="tts-status-badge" class="badge">已关闭</span>
+          </div>
+          <div class="card-body">
+            <div class="duo">
+              <label class="check"><input id="chk-tts-enabled" type="checkbox">开启观众播报</label>
+              <label class="check"><input id="chk-tts-sync-obs" type="checkbox">同步到 OBS</label>
+            </div>
+            <select id="select-tts-engine" aria-label="弹幕播报引擎">
+              <option value="edge">Edge-TTS（免费推荐）</option>
+              <option value="gptsovits">GPT-SoVITS 本地 API</option>
+              <option value="http_tts">Fish Speech / CosyVoice / 自定义 HTTP</option>
+              <option value="openai_tts">OpenAI 兼容 TTS API</option>
+              <option value="sapi">Windows 本地 SAPI（离线）</option>
+            </select>
+            <div id="tts-extra-box" class="stack" style="display:none">
+              <input id="input-tts-api-url" type="text" placeholder="TTS 接口地址">
+              <div id="tts-openai-row" class="stack" style="display:none">
+                <input id="input-tts-model" type="text" value="tts-1" placeholder="TTS 模型名">
+                <div class="row">
+                  <input id="input-tts-apikey" type="password" placeholder="TTS API Key（留空复用 AI Key）">
+                  <button id="btn-tts-save-key" type="button">存 Key</button>
+                </div>
+              </div>
+              <div id="tts-local-row" class="stack">
+                <input id="input-tts-ref-audio" type="text" placeholder="参考音频路径 (ref_audio_path)">
+                <input id="input-tts-prompt" type="text" placeholder="参考文本 (prompt_text)">
+              </div>
+            </div>
+            <div class="row">
+              <input id="input-tts-voice" type="text" value="zh-CN-XiaoxiaoNeural" placeholder="音色 / 说话人" list="tts-voice-datalist">
+              <button id="btn-tts-fetch-voices" type="button">拉取音色</button>
+            </div>
+            <datalist id="tts-voice-datalist"></datalist>
+            <select id="select-tts-voice-picker" aria-label="选择播报音色" style="display:none"></select>
+            <label class="range-row">语速<input id="slider-tts-rate" type="range" min="0.6" max="1.6" step="0.05" value="1.0"><span id="val-tts-rate">1.00x</span></label>
+            <label class="range-row">音量<input id="slider-tts-vol" type="range" min="0" max="100" step="5" value="90"><span id="val-tts-vol">90%</span></label>
+            <div class="duo">
+              <label class="check"><input id="chk-tts-chat" type="checkbox" checked>播报弹幕</label>
+              <label class="check"><input id="chk-tts-gift" type="checkbox" checked>播报礼物</label>
+              <label class="check"><input id="chk-tts-sc" type="checkbox" checked>播报 SC</label>
+              <label class="check"><input id="chk-tts-enter" type="checkbox">播报新人欢迎</label>
+            </div>
+            <input id="input-tts-tpl-chat" type="text" value="{user}说：{text}" placeholder="弹幕播报模板">
+            <details>
+              <summary>更多播报模板（礼物 / SC / 新人）</summary>
+              <div class="stack">
+                <input id="input-tts-tpl-gift" type="text" value="感谢{user}投喂的{num}个{gift}" placeholder="礼物模板：{user} / {num} / {gift}">
+                <input id="input-tts-tpl-sc" type="text" value="收到{user}{price}元醒目留言：{text}" placeholder="SC 模板：{user} / {price} / {text}">
+                <input id="input-tts-tpl-enter" type="text" value="欢迎{user}来到直播间" placeholder="欢迎模板：{user}">
+              </div>
+            </details>
+            <div class="duo">
+              <button id="btn-tts-test" type="button" class="primary">测试连通并试听</button>
+              <button id="btn-tts-reset" type="button">重置 / 恢复播报</button>
+            </div>
+            <div id="tts-conn-result" class="result"></div>
+            <button id="btn-tts-clear" type="button">清空播报队列</button>
+            <div id="tts-now-text" class="notice">默认仅主控台耳机播放，不混进直播间，不误触发皮套张嘴，主播代说自动防重复。</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dock-panel active" data-sm-pane="drive" data-panel="drive">
+        <section class="game-card drive-card">
+          <div class="section-heading">
+            <img class="section-weapon" src="/overlay_assets/ref_tsuki/weapon_pile_bunker.png" alt="">
+            <span class="section-no">01</span>
+            <h2>驱动与面捕校准</h2>
+            <button id="btn-reset-pose" type="button" class="minor">姿态归位</button>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <select id="select-cam" aria-label="摄像头">
+                <option value="0">默认摄像头 (0)</option>
+              </select>
+              <button id="btn-refresh-cam" type="button">刷新</button>
+            </div>
+            <input id="input-cam-url" type="text" placeholder="可选：手机 IP 摄像头流地址">
+            <div class="duo drive-controls">
+              <button id="btn-cam" type="button">摄像头面捕</button>
+              <button id="btn-mouse" type="button">全局鼠标追视</button>
+              <button id="btn-calibrate" type="button">校准归零</button>
+              <button id="btn-mic" type="button">麦克风对口型</button>
+            </div>
+            <div id="webcam-preview-wrap" style="display:none">
+              <img id="webcam-stream" alt="摄像头面捕预览">
+            </div>
+            <label class="check"><input id="chk-sync-blink" type="checkbox" checked>双眼同步防侧头误闭眼</label>
+            <div class="range-group">
+              <label class="range-row">闭嘴防误触<input id="slider-mouth-dz" type="range" min="0.01" max="0.12" step="0.005" value="0.045"><span id="val-mouth-dz">0.045</span></label>
+              <label class="range-row">眨眼灵敏度<input id="slider-blink-sens" type="range" min="0.55" max="0.88" step="0.01" value="0.74"><span id="val-blink-sens">0.74</span></label>
+              <label class="range-row">鼠标灵敏度<input id="slider-mouse-sens" type="range" min="0.3" max="1.8" step="0.05" value="1.0"><span id="val-mouse-sens">1.00</span></label>
+            </div>
+            <div id="drive-error" class="result error"></div>
+            <div class="notice">支持电脑摄像头、手机虚拟摄像头与 IP 流。切换表情后保持眨眼、追视与面捕同步。</div>
+          </div>
+        </section>
+
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">02</span>
+            <h2>构图镜头与背景</h2>
+            <button id="btn-reset-view" type="button" class="minor">重置视角</button>
+          </div>
+          <div class="card-body">
+            <div class="duo">
+              <button id="view-half" type="button" class="seg-btn active" data-frame="half">直播半身 3:4</button>
+              <button id="view-full" type="button" class="seg-btn" data-frame="full">完整全身</button>
+            </div>
+            <button id="btn-tail" type="button">显示官方独角马尾巴（默认短发隐藏）</button>
+            <div class="background-grid">
+              <button type="button" class="bg-btn active" data-bg="dark"><i></i>蒼月之夜</button>
+              <button type="button" class="bg-btn" data-bg="checker"><i></i>透明棋盘格</button>
+              <button type="button" class="bg-btn" data-bg="green"><i></i>绿幕底</button>
+              <button type="button" class="bg-btn" data-bg="light"><i></i>奶油纸底</button>
+            </div>
+            <div class="notice">在舞台上滚动鼠标滚轮调整大小，拖动角色调整构图。</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dock-panel" data-sm-pane="live" data-panel="live">
+        <section class="game-card">
+          <div class="section-heading">
+            <img class="section-weapon" src="/overlay_assets/ref_tsuki/weapon_scripture_blade_alt.png" alt="">
+            <span class="section-no">01</span>
+            <h2>直播源与场景切换</h2>
+          </div>
+          <div class="card-body">
+            <div id="obs-url-text" class="source-address">http://127.0.0.1:8765/?obs=1</div>
+            <div class="duo">
+              <button id="btn-copy-obs" type="button" class="primary">复制皮套透明源</button>
+              <button id="btn-copy-overlay" type="button">复制场景边框源</button>
+            </div>
+            <button id="btn-open-editor" type="button" class="gold">打开网页可视化场景编辑器</button>
+            <h3>一键切换直播场景</h3>
+            <div id="scene-btn-grid"></div>
+            <div class="notice">在 OBS 中添加皮套浏览器源（1080×1440）与场景浏览器源（/overlay，1920×1080）。</div>
+          </div>
+        </section>
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">02</span>
+            <h2>哔哩哔哩直播间</h2>
+            <span id="bili-status-badge" class="badge">未连接</span>
+          </div>
+          <div class="card-body">
+            <div id="bili-auth-status" class="notice">登录态：未登录（游客模式会被 B站打码昵称）</div>
+            <input id="input-bili-room" type="text" placeholder="输入 B站直播间号，如 21452505">
+            <div class="duo">
+              <button id="btn-bili-qr" type="button" class="primary">B站扫码登录</button>
+              <button id="btn-bili-clear-auth" type="button">清除登录</button>
+            </div>
+            <div id="bili-qr-box" class="stack" style="display:none">
+              <div id="bili-qr-svg"></div>
+              <div id="bili-qr-hint">请使用 B站手机 App 扫码登录</div>
+              <div class="duo">
+                <button id="btn-bili-qr-refresh" type="button">刷新二维码</button>
+                <button id="btn-bili-qr-close" type="button">收起</button>
+              </div>
+            </div>
+            <input id="input-bili-cookie" type="password" placeholder="备用：手动粘贴 SESSDATA 或完整 Cookie">
+            <label class="check"><input id="chk-bili-remember" type="checkbox" checked>记住本机登录态（重启免重登）</label>
+            <div class="duo">
+              <button id="btn-bili-connect" type="button" class="primary">连接弹幕</button>
+              <button id="btn-bili-test" type="button">发测试弹幕</button>
+            </div>
+            <label class="check"><input id="chk-dm-enabled" type="checkbox" checked>侧边栏显示弹幕</label>
+            <label class="check"><input id="chk-dm-enter" type="checkbox" checked>显示进房欢迎</label>
+            <label class="range-row">弹幕字号<input id="slider-dm-size" type="range" min="11" max="20" step="1" value="13"><span id="val-dm-size">13</span></label>
+            <button id="btn-bili-clear" type="button">清空侧边栏弹幕</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="dock-panel" data-sm-pane="monitor" data-panel="monitor">
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">01</span>
+            <h2>当前播放音乐</h2>
+          </div>
+          <div class="card-body">
+            <div class="music-display">
+              <div class="music-disc" aria-hidden="true">♫</div>
+              <div id="music-now-text">未检测到播放中的音乐</div>
+            </div>
+            <button id="btn-music-test" type="button" class="primary">测试音乐显示（15秒预览）</button>
+          </div>
+        </section>
+        <section class="game-card">
+          <div class="section-heading">
+            <img class="section-weapon" src="/overlay_assets/ref_tsuki/weapon_scripture_cannon.png" alt="">
+            <span class="section-no">02</span>
+            <h2>实时骨骼参数</h2>
+          </div>
+          <div class="card-body telemetry">
+            <div class="meter-row"><b>转头 X</b><div class="meter-track"><div id="m-anglex"></div></div><span id="v-anglex">0.0</span></div>
+            <div class="meter-row"><b>抬头 Y</b><div class="meter-track"><div id="m-angley"></div></div><span id="v-angley">0.0</span></div>
+            <div class="meter-row"><b>歪头 Z</b><div class="meter-track"><div id="m-anglez"></div></div><span id="v-anglez">0.0</span></div>
+            <div class="meter-row"><b>张嘴度</b><div class="meter-track"><div id="m-mouth"></div></div><span id="v-mouth">0.0</span></div>
+            <div class="meter-row"><b>闭眼 L/R</b><div class="meter-track"><div id="m-eye"></div></div><span id="v-eye">1.0</span></div>
+          </div>
+        </section>
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">03</span>
+            <h2>引擎与连接状态</h2>
+          </div>
+          <div class="card-body status-readout">
+            <div><b>工作模式</b><span data-status-copy="studio-mode-badge">半自动</span></div>
+            <div><b>角色驱动</b><span data-status-copy="drive-badge">智能待机 + 鼠标追视</span></div>
+            <div><b>语音引擎</b><span data-status-copy="gsv-engine-badge">GSV.CPP 启动中</span></div>
+            <div><b>直播连接</b><span data-status-copy="bili-status-badge">未连接</span></div>
+            <div><b>观众播报</b><span data-status-copy="tts-status-badge">已关闭</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dock-panel" data-sm-pane="kb" data-panel="kb">
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">01</span>
+            <h2>大模型接入</h2>
+            <span id="ai-key-badge" class="badge">未配 Key</span>
+          </div>
+          <div class="card-body">
+            <select id="select-ai-provider" aria-label="模型提供方">
+              <option value="openai">OpenAI 兼容接口（DeepSeek / 硅基流动 / 中转站）</option>
+              <option value="gemini">Google Gemini 原生接口</option>
+              <option value="ollama">本地 Ollama (11434)</option>
+            </select>
+            <input id="input-ai-baseurl" type="text" placeholder="Base URL">
+            <div class="row">
+              <input id="input-ai-apikey" type="password" placeholder="粘贴 API Key">
+              <button id="btn-ai-save-key" type="button">存 Key</button>
+            </div>
+            <div class="hint">Key 仅存 .ai_proxy_auth.json，不写入 scenes.json。</div>
+            <div class="row">
+              <input id="input-ai-model" type="text" placeholder="模型 ID（可手填或拉取列表）" list="ai-model-datalist">
+              <button id="btn-ai-fetch-models" type="button">拉取模型</button>
+            </div>
+            <datalist id="ai-model-datalist"></datalist>
+            <select id="select-ai-model-picker" aria-label="选择模型" style="display:none"></select>
+            <button id="btn-ai-test-conn" type="button" class="primary">测试 LLM 连通性与延迟</button>
+            <div id="ai-conn-result" class="result"></div>
+            <textarea id="input-ai-persona" placeholder="AI 人设提示词..." rows="3"></textarea>
+            <div class="duo">
+              <label class="check"><input id="chk-ai-gift" type="checkbox" checked>自动谢礼物</label>
+              <label class="check"><input id="chk-ai-sc" type="checkbox" checked>自动回 SC</label>
+            </div>
+            <div class="duo">
+              <label class="number-row compact">全局冷却（秒）<input id="input-ai-cd" type="number" min="2" max="120" value="10"></label>
+              <label class="number-row compact">单人冷却（秒）<input id="input-ai-user-cd" type="number" min="5" max="300" value="25"></label>
+            </div>
+            <h3>模拟弹幕与回复</h3>
+            <div class="row">
+              <input id="input-ai-test" type="text" placeholder="希耶尔最爱吃什么？">
+              <button id="btn-ai-test" type="button">模拟回复</button>
+            </div>
+            <div id="ai-test-reply-preview" class="result"></div>
+            <div id="studio-ai-stats" class="notice">FAQ命中: 0 · AI回复: 0 · 安全拦截: 0</div>
+          </div>
+        </section>
+
+        <section class="game-card">
+          <div class="section-heading">
+            <span class="section-no">02</span>
+            <h2>本地知识库与快捷问答</h2>
+          </div>
+          <div class="card-body">
+            <div class="sensei-note">
+              <img src="/overlay_assets/ciel_sensei_logo.png" alt="希耶尔老师">
+              <span>本地问答优先命中，不消耗模型额度。</span>
+            </div>
+            <input id="input-faq-kw" type="text" placeholder="关键词（逗号分隔）">
+            <input id="input-faq-reply" type="text" placeholder="固定回复内容">
+            <div class="row">
+              <select id="select-faq-emo" aria-label="问答表情">
+                <option value="happy">表情：开心</option>
+                <option value="default">表情：默认</option>
+                <option value="serious">表情：认真</option>
+                <option value="smug">表情：坏笑</option>
+                <option value="aggrieved">表情：委屈</option>
+                <option value="sweat">表情：尴尬</option>
+                <option value="angry">表情：生气</option>
+                <option value="deadpan">表情：无语</option>
+              </select>
+              <button id="btn-faq-add" type="button" class="primary">+ 添加问答</button>
+            </div>
+            <div id="kb-faq-list"></div>
+            <div class="row">
+              <button id="btn-kb-import-doc" type="button">导入 .txt / .md</button>
+              <input id="input-kb-file" type="file" accept=".txt,.md" hidden>
+              <span id="kb-doc-count" class="hint">已导入 0 篇资料</span>
+            </div>
+            <div id="kb-doc-list"></div>
+            <h3>双向屏蔽词黑名单</h3>
+            <textarea id="input-banned-words" placeholder="屏蔽词..." rows="2"></textarea>
+            <div class="hint">多个屏蔽词使用逗号或换行分隔。</div>
+            <button id="btn-save-banned" type="button" class="gold">保存屏蔽词与 AI 设置</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="dock-foot" aria-hidden="true">
+      <span class="foot-diamonds">◆ ◆ ◆</span>
+      <span>蒼月の第七聖典</span>
+      <span class="foot-number">✦ 07</span>
+    </div>
+  </aside>
+
+  <button id="btn-restore-dock" type="button" title="展开控制台 (H)">
+    <span>✦</span> 展开控制台 <kbd>H</kbd>
+  </button>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div class="interaction-fx" aria-hidden="true"></div>
+
+  <script src="/engine.js?v=20261224v7"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      if (document.documentElement.classList.contains('obs') ||
+          new URLSearchParams(location.search).get('obs') === '1') return;
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const assets = '/overlay_assets/ref_tsuki/';
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const banner = $('.dock-banner');
+      const fx = $('.interaction-fx');
+      const tabs = $$('.dock-tab');
+      const panels = $$('.dock-panel');
+
+      const chapters = {
+        voice: {
+          number: '一',
+          subtitle: '语音与台词',
+          character: 'ciel_armed_side.png'
+        },
+        drive: {
+          number: '二',
+          subtitle: '驱动与校准',
+          character: 'ciel_scripture_action.png'
+        },
+        live: {
+          number: '三',
+          subtitle: '直播与场景',
+          character: 'ciel_blackkeys_pose.png'
+        },
+        monitor: {
+          number: '四',
+          subtitle: '监测与状态',
+          character: 'ciel_blue_leap.png'
+        },
+        kb: {
+          number: '五',
+          subtitle: '学姐的知识库',
+          character: 'ciel_glasses_bust.png'
+        }
+      };
+
+      const imageCache = new Map();
+
+      function preload(file) {
+        if (!file) return null;
+        if (!imageCache.has(file)) {
+          const image = new Image();
+          image.src = assets + file;
+          imageCache.set(file, image);
+        }
+        return imageCache.get(file);
+      }
+
+      Object.values(chapters).forEach(chapter => {
+        preload(chapter.character);
+      });
+
+      let chapterVersion = 0;
+      let selectedChapter = '';
+
+      function displayChapter(key) {
+        const chapter = chapters[key];
+        if (!chapter || selectedChapter === key) return;
+
+        selectedChapter = key;
+        const version = ++chapterVersion;
+        const character = preload(chapter.character);
+        const applyArt = () => {
+          if (version !== chapterVersion) return;
+
+          banner.dataset.chapter = key;
+          $('.chapter-number', banner).textContent = chapter.number;
+          $('.banner-subtitle', banner).textContent = chapter.subtitle;
+          const charEl = $('.banner-character', banner);
+          if (charEl && character) charEl.src = character.src;
+
+          if (!reducedMotion.matches && banner.animate) {
+            const vis = $('.banner-visual', banner);
+            const copy = $('.banner-copy', banner);
+            vis?.getAnimations?.().forEach(a => a.cancel());
+            copy?.getAnimations?.().forEach(a => a.cancel());
+            vis?.animate([
+              { transform: 'translate3d(26px, 3px, 0) scale(1.03)', opacity: 0.35 },
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
+            ], { duration: 340, easing: 'cubic-bezier(.16,.84,.24,1)', fill: 'none' });
+
+            copy?.animate([
+              { transform: 'translateX(-10px)', opacity: 0.45 },
+              { transform: 'translateX(0)', opacity: 1 }
+            ], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'none' });
+          }
+        };
+
+        if (!character || character.complete) {
+          applyArt();
+        } else {
+          Promise.allSettled([character.decode()]).then(applyArt);
+        }
+      }
+
+      function synchronizeTabs(key) {
+        if (!chapters[key]) return;
+
+        tabs.forEach(tab => {
+          const current = tab.dataset.tab === key;
+          tab.classList.toggle('active', current);
+          tab.setAttribute('aria-pressed', String(current));
+        });
+
+        panels.forEach(panel => {
+          const current = panel.dataset.panel === key;
+          panel.classList.toggle('active', current);
+          panel.classList.toggle('hidden', !current);
+          panel.setAttribute('aria-hidden', String(!current));
+          if (current && panel.style.display === 'none') {
+            panel.style.removeProperty('display');
+          }
+        });
+
+        displayChapter(key);
+      }
+
+      const initialTab = $('.dock-tab.active') || tabs[1];
+      synchronizeTabs(initialTab.dataset.tab);
+
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const key = tab.dataset.tab;
+          queueMicrotask(() => synchronizeTabs(key));
+        });
+      });
+
+      const tabObserver = new MutationObserver(() => {
+        const current = $('.dock-tab.active');
+        if (current) displayChapter(current.dataset.tab);
+      });
+      tabs.forEach(tab => tabObserver.observe(tab, {
+        attributes: true,
+        attributeFilter: ['class']
+      }));
+
+      $$('[data-status-copy]').forEach(target => {
+        const source = document.getElementById(target.dataset.statusCopy);
+        if (!source) return;
+        const update = () => {
+          target.textContent = source.textContent;
+          target.classList.toggle('live', source.classList.contains('live'));
+        };
+        update();
+        new MutationObserver(update).observe(source, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['class']
+        });
+      });
+
+      const layers = $$('[data-depth]').map(element => ({
+        element,
+        depth: Number(element.dataset.depth)
+      }));
+
+      let targetX = 0;
+      let targetY = 0;
+      let actualX = 0;
+      let actualY = 0;
+      let animationFrame = 0;
+
+      function renderDepth() {
+        animationFrame = 0;
+        if (reducedMotion.matches) return;
+
+        actualX += (targetX - actualX) * 0.085;
+        actualY += (targetY - actualY) * 0.085;
+
+        for (const layer of layers) {
+          const x = (actualX * layer.depth).toFixed(2);
+          const y = (actualY * layer.depth * 0.72).toFixed(2);
+          layer.element.style.transform = `translate3d(${x}px,${y}px,0)`;
+        }
+
+        if (Math.abs(targetX - actualX) > 0.001 ||
+            Math.abs(targetY - actualY) > 0.001) {
+          animationFrame = requestAnimationFrame(renderDepth);
+        }
+      }
+
+      function requestDepth() {
+        if (!animationFrame && !reducedMotion.matches) {
+          animationFrame = requestAnimationFrame(renderDepth);
+        }
+      }
+
+      window.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        targetX = event.clientX / innerWidth - 0.5;
+        targetY = event.clientY / innerHeight - 0.5;
+        requestDepth();
+      }, { passive: true });
+
+      document.documentElement.addEventListener('pointerleave', () => {
+        targetX = targetY = 0;
+        requestDepth();
+      }, { passive: true });
+
+      let lastBurst = 0;
+      let lastTarget = null;
+
+      function burst(element) {
+        if (!element || reducedMotion.matches) return;
+
+        const time = performance.now();
+        if (element === lastTarget && time - lastBurst < 90) return;
+        lastTarget = element;
+        lastBurst = time;
+
+        const rect = element.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const particle = document.createElement('span');
+        particle.className = 'blade-burst';
+        particle.style.left = `${rect.left + rect.width * 0.68}px`;
+        particle.style.top = `${rect.top + rect.height * 0.45}px`;
+
+        const flare = document.createElement('img');
+        flare.src = assets + 'vfx_star_flare.png';
+        flare.alt = '';
+        particle.appendChild(flare);
+
+        for (let i = 0; i < 5; i++) {
+          const star = document.createElement('i');
+          const angle = (i / 5) * Math.PI * 2 - 0.45;
+          const distance = 17 + Math.random() * 21;
+          star.textContent = '✦';
+          star.style.setProperty('--tx', `${Math.cos(angle) * distance}px`);
+          star.style.setProperty('--ty', `${Math.sin(angle) * distance}px`);
+          star.style.setProperty('--delay', `${i * 0.016}s`);
+          particle.appendChild(star);
+        }
+
+        fx.appendChild(particle);
+        window.setTimeout(() => particle.remove(), 650);
+      }
+
+      document.addEventListener('click', event => {
+        const control = event.target.closest('.exp-btn, .mode-btn, #btn-avatar-stop, [data-emo]');
+        if (control) burst(control);
+      }, true);
+
+      document.addEventListener('keydown', event => {
+        if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        const keys = {
+          '1': 'happy', '2': 'serious', '3': 'smug',
+          '4': 'aggrieved', '5': 'sweat', '6': 'angry',
+          '7': 'deadpan', '8': 'carrot', '0': 'reset'
+        };
+        if (keys[event.key]) burst(document.getElementById('exp-' + keys[event.key]));
+      });
+
+      const ration = $('#ciel-ration-card');
+      const expBar = $('#quick-exp-bar');
+      let rationTimer;
+
+      // Physically anchor the Ciel charm chain directly to the bottom jewel clasp of #quick-exp-bar!
+      function syncPendantAnchor() {
+        if (!ration || !expBar) return;
+        const r = expBar.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        const anchorX = Math.round(r.left + r.width * 0.5);
+        const anchorY = Math.round(r.bottom - 2);
+        const maxH = Math.max(92, Math.min(138, window.innerHeight - anchorY - 12));
+        ration.style.left = `${anchorX}px`;
+        ration.style.top = `${anchorY}px`;
+        ration.style.bottom = 'auto';
+        ration.style.height = `${maxH}px`;
+        ration.style.width = `${Math.round(Math.min(108, maxH * 0.78))}px`;
+      }
+      syncPendantAnchor();
+      window.addEventListener('resize', syncPendantAnchor, { passive: true });
+      if ('ResizeObserver' in window && expBar) {
+        new ResizeObserver(syncPendantAnchor).observe(expBar);
+      }
+
+      // Real damped spring-pendulum physics for the hanging Ciel charm
+      let pendAngle = 0;
+      let pendVel = 0;
+      let lastPtrX = null;
+      let pendRaf = 0;
+      let pendLastT = 0;
+
+      function stepPendulum(now) {
+        pendRaf = 0;
+        if (reducedMotion.matches || !ration) return;
+        const dt = pendLastT ? Math.min((now - pendLastT) / 1000, 0.05) : 0.016;
+        pendLastT = now;
+        const idleTarget = Math.sin(now * 0.00115) * 2.4;
+        const k = 32;
+        const damping = 3.2;
+        const acc = (idleTarget - pendAngle) * k - pendVel * damping;
+        pendVel += acc * dt;
+        pendAngle = Math.max(-24, Math.min(24, pendAngle + pendVel * dt));
+        ration.style.transform = `translateX(-50%) rotate(${pendAngle.toFixed(2)}deg)`;
+        if (Math.abs(pendVel) > 0.08 || Math.abs(pendAngle - idleTarget) > 0.08) {
+          pendRaf = requestAnimationFrame(stepPendulum);
+        }
+      }
+
+      function kickPendulum(impulse) {
+        if (reducedMotion.matches) return;
+        pendVel = Math.max(-180, Math.min(180, pendVel + impulse));
+        if (!pendRaf) {
+          pendLastT = performance.now();
+          pendRaf = requestAnimationFrame(stepPendulum);
+        }
+      }
+
+      window.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        if (lastPtrX !== null) {
+          const dx = event.clientX - lastPtrX;
+          if (Math.abs(dx) > 2) kickPendulum(-dx * 0.35);
+        }
+        lastPtrX = event.clientX;
+      }, { passive: true });
+
+      document.addEventListener('click', event => {
+        if (event.target.closest('.exp-btn')) {
+          kickPendulum((Math.random() > 0.5 ? 1 : -1) * 58);
+        }
+      }, true);
+
+      // Gentle ambient pendulum heartbeat
+      if (!reducedMotion.matches) {
+        pendLastT = performance.now();
+        pendRaf = requestAnimationFrame(stepPendulum);
+      }
+
+      // Staggered card entrance animation when switching dock tabs
+      const origSyncTabs = synchronizeTabs;
+      const runPanelEntrance = (key) => {
+        if (reducedMotion.matches) return;
+        const panel = panels.find(p => p.dataset.panel === key);
+        if (!panel) return;
+        const cards = Array.from(panel.querySelectorAll('.game-card'));
+        cards.forEach((card, idx) => {
+          card.getAnimations?.().forEach(a => a.cancel());
+          card.animate([
+            { transform: 'translateY(10px)', opacity: 0.4 },
+            { transform: 'translateY(0)', opacity: 1 }
+          ], { duration: 240, delay: idx * 45, easing: 'cubic-bezier(.18,.82,.26,1)', fill: 'none' });
+        });
+      };
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const k = tab.dataset.tab;
+          requestAnimationFrame(() => runPanelEntrance(k));
+        });
+      });
+
+      function revealRation() {
+        ration.classList.add('revealed');
+        kickPendulum(95);
+        clearTimeout(rationTimer);
+        rationTimer = setTimeout(() => ration.classList.remove('revealed'), 2600);
+        burst(ration);
+      }
+
+      ration.addEventListener('click', revealRation);
+      ration.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          revealRation();
+        }
+      });
+
+      function paintRange(input) {
+        const min = Number(input.min) || 0;
+        const max = Number(input.max) || 100;
+        const progress = Math.min(100, Math.max(0, (Number(input.value) - min) / (max - min) * 100));
+        input.style.setProperty('--range-progress', `${progress}%`);
+      }
+
+      const ranges = $$('input[type="range"]');
+      ranges.forEach(input => {
+        paintRange(input);
+        input.addEventListener('input', () => paintRange(input));
+        input.addEventListener('change', () => paintRange(input));
+      });
+
+      window.addEventListener('load', () => ranges.forEach(paintRange));
+      setTimeout(() => ranges.forEach(paintRange), 1200);
+
+      const stageModes = ['dark', 'green', 'checker', 'light'];
+      function updatePreview() {
+        const selected = $('.bg-btn.active');
+        if (!selected || !stageModes.includes(selected.dataset.bg)) return;
+        document.body.dataset.previewBg = selected.dataset.bg;
+      }
+      $$('.bg-btn').forEach(button => {
+        new MutationObserver(updatePreview).observe(button, {
+          attributes: true,
+          attributeFilter: ['class']
+        });
+      });
+      updatePreview();
+
+      const dock = $('#control-dock');
+      const restore = $('#btn-restore-dock');
+      let lastCollapsed = null;
+
+      function refreshCollapseState() {
+        const collapsed = document.body.classList.contains('chrome-collapsed') ||
+          dock.classList.contains('collapsed');
+        restore.setAttribute('aria-hidden', String(!collapsed));
+        $('#btn-toggle-dock').setAttribute('aria-expanded', String(!collapsed));
+        if (lastCollapsed !== null && lastCollapsed !== collapsed && !reducedMotion.matches) {
+          kickPendulum(collapsed ? -48 : 54);
+          if (!collapsed) {
+            const activePanel = panels.find(p => p.classList.contains('active'));
+            if (activePanel) {
+              requestAnimationFrame(() => runPanelEntrance(activePanel.dataset.panel));
+            }
+          }
+        }
+        lastCollapsed = collapsed;
+      }
+
+      new MutationObserver(refreshCollapseState).observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class']
+      });
+      new MutationObserver(refreshCollapseState).observe(dock, {
+        attributes: true,
+        attributeFilter: ['class']
+      });
+      refreshCollapseState();
+
+      // Tactile pulse feedback on switch toggle (open / close options)
+      $$('input[type="checkbox"]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          if (reducedMotion.matches) return;
+          const row = chk.closest('.check');
+          chk.classList.remove('switch-just-on', 'switch-just-off');
+          void chk.offsetWidth;
+          chk.classList.add(chk.checked ? 'switch-just-on' : 'switch-just-off');
+          if (row) {
+            row.animate([
+              { backgroundColor: chk.checked ? 'rgba(43, 201, 96, .16)' : 'rgba(41, 86, 224, .10)' },
+              { backgroundColor: 'transparent' }
+            ], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+          }
+        });
+      });
+
+      // Smooth WAAPI accordion open/close for all <details> panels
+      $$('details').forEach(det => {
+        const sum = det.querySelector('summary');
+        if (!sum) return;
+        let anim = null;
+        let isClosing = false;
+        let isExpanding = false;
+        sum.addEventListener('click', (e) => {
+          if (reducedMotion.matches) return;
+          e.preventDefault();
+          det.style.overflow = 'hidden';
+          if (isClosing || !det.open) {
+            det.style.height = `${det.offsetHeight}px`;
+            det.open = true;
+            requestAnimationFrame(() => {
+              isExpanding = true;
+              const startH = `${det.offsetHeight}px`;
+              const endH = `${det.scrollHeight}px`;
+              if (anim) anim.cancel();
+              anim = det.animate({ height: [startH, endH] }, {
+                duration: 280,
+                easing: 'cubic-bezier(.22, 1, .36, 1)'
+              });
+              const bodyNodes = Array.from(det.children).filter(n => n !== sum);
+              bodyNodes.forEach(n => {
+                n.animate([
+                  { opacity: 0, transform: 'translateY(-6px)' },
+                  { opacity: 1, transform: 'translateY(0)' }
+                ], { duration: 240, delay: 40, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' });
+              });
+              anim.onfinish = () => {
+                det.style.height = '';
+                det.style.overflow = '';
+                isExpanding = false;
+                anim = null;
+              };
+            });
+          } else if (isExpanding || det.open) {
+            isClosing = true;
+            const startH = `${det.offsetHeight}px`;
+            const cs = getComputedStyle(det);
+            const endH = `${sum.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)}px`;
+            if (anim) anim.cancel();
+            anim = det.animate({ height: [startH, endH] }, {
+              duration: 230,
+              easing: 'cubic-bezier(.4, 0, .2, 1)'
+            });
+            anim.onfinish = () => {
+              det.open = false;
+              det.style.height = '';
+              det.style.overflow = '';
+              isClosing = false;
+              anim = null;
+            };
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
