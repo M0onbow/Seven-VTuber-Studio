@@ -1912,7 +1912,11 @@ class SevenHandler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(parsed.path)
 
         if path == "/favicon.ico":
-            self._send_bytes(204, "image/x-icon", b"", cache="public, max-age=86400")
+            ico_path = OVERLAY_ASSETS_DIR / "favicon.ico"
+            if ico_path.exists():
+                self._send_bytes(200, "image/x-icon", ico_path.read_bytes(), cache="public, max-age=86400")
+            else:
+                self._send_bytes(204, "image/x-icon", b"", cache="public, max-age=86400")
             return
 
         if path == "/api/parts_meta":
