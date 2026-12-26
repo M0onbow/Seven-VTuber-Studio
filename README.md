@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="overlay_assets/seven_app_icon.png" alt="Seven VTuber Studio App Icon" width="136" height="136" />
+
 # Seven VTuber Studio · 蒼月の第七聖典
 
 **轻量级本地 Live2D 分层皮套驱动 · B站实时弹幕中枢 · 双语 AI 语音看板娘 · 可视化 1920×1080 直播场景编辑器**
@@ -89,6 +91,7 @@ pip install -r requirements.txt
 ### 2. 启动工作台 / Launch Studio
 
 * **Windows 双击启动**：直接双击 `start_studio.bat`
+* **创建桌面图标**：双击 `create_desktop_shortcut.bat`，即可在 Windows 桌面生成带小七原画 App 图标的 `Seven VTuber Studio` 启动快捷方式
 * **命令行启动**：
 
 ```bash

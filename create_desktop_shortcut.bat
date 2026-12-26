@@ -1,0 +1,12 @@
+@echo off
+chcp 65001 >nul
+setlocal
+set "STUDIO_DIR=%~dp0"
+if "%STUDIO_DIR:~-1%"=="\" set "STUDIO_DIR=%STUDIO_DIR:~0,-1%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$dir = $env:STUDIO_DIR; $t = Join-Path $dir ([char]0x542F+[char]0x52A8+'Seven'+[char]0x76AE+[char]0x5957+[char]0x76F4+[char]0x64AD+[char]0x7AEF+'.bat'); if (-not (Test-Path -LiteralPath $t)) { $t = Join-Path $dir 'start_studio.bat' }; if (-not (Test-Path -LiteralPath $t)) { Write-Error 'Launcher .bat not found'; exit 1 }; $ic = Join-Path $dir 'overlay_assets\seven_app_icon.ico'; if (-not (Test-Path -LiteralPath $ic)) { $ic = Join-Path $dir 'overlay_assets\favicon.ico' }; $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Seven VTuber Studio.lnk'; $ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut($lnk); $sc.TargetPath = $t; $sc.WorkingDirectory = $dir; $sc.IconLocation = $ic + ',0'; $sc.Description = 'Seven VTuber Studio - Layered Live2D Avatar & OBS Overlay Hub'; $sc.Save(); Write-Host ('[OK] Desktop shortcut created: ' + $lnk); Write-Host ('     Target: ' + $t); Write-Host ('     Icon:   ' + $ic)"
+if errorlevel 1 (
+  echo [ERROR] Failed to create desktop shortcut.
+  if /I not "%~1"=="--no-pause" pause
+  exit /b 1
+)
+if /I not "%~1"=="--no-pause" pause
