@@ -6,7 +6,7 @@
   <title>Seven · 第七圣典｜直播间场景编辑器</title>
   <link rel="icon" type="image/png" sizes="256x256" href="/overlay_assets/seven_favicon.png?v=20261225">
   <link rel="shortcut icon" href="/favicon.ico?v=20261225">
-  <link rel="stylesheet" href="/overlay.css?v=20261225v7c" />
+  <link rel="stylesheet" href="/overlay.css?v=20261227v8" />
 </head>
 <body>
   <header id="editor-topbar" class="editor-only">
@@ -195,6 +195,14 @@
           <button id="btn-add-embed" class="ed-btn">＋ 网页插件</button>
           <button id="btn-add-upload" class="ed-btn primary">＋ 上传图片</button>
           <button id="btn-add-text" class="ed-btn">＋ 添加文字</button>
+        </div>
+
+        <div id="bubble-sources-panel" class="bubble-sources-panel" style="display:none;">
+          <div class="ed-palette-heading">
+            <span>✦ 气泡独立源（一一对应）</span>
+            <small id="bubble-sources-count">0 个</small>
+          </div>
+          <div id="bubble-sources-list" class="bubble-sources-list"></div>
         </div>
 
         <div class="ed-sub">支持直接拖入本地图片到画布</div>
@@ -440,21 +448,37 @@
           <button id="insp-w-reload" class="ed-btn" style="display:none;">刷新插件</button>
         </div>
 
-        <div id="insp-row-bubble" class="insp-row" style="display:none;">
-          <select id="insp-bub-tail" class="ed-input" title="气泡尖角方向">
-            <option value="br">尖角：右下（指向右侧皮套）</option>
-            <option value="bl">尖角：左下（指向左侧皮套）</option>
-            <option value="none">无尖角（圆角卡片）</option>
-          </select>
-          <label class="insp-mini">
-            <input id="insp-bub-show-ja" type="checkbox" />
-            <span>下方附带小号日文原文</span>
-          </label>
-          <label class="insp-mini">
-            <input id="insp-bub-show-host" type="checkbox" />
-            <span>主播中文口述也显示</span>
-          </label>
-          <span class="insp-note">编辑态常驻预览；直播时仅在说话时弹出，播完 2.5 秒后自动淡出。</span>
+        <div id="insp-row-bubble" style="display:none;flex-direction:column;gap:5px;">
+          <div class="insp-row">
+            <input id="insp-bub-name" class="ed-input" type="text" placeholder="气泡名称（如：右下气泡）" style="width:142px;" title="给这个气泡起个备注名，方便区分多个独立源" />
+            <select id="insp-bub-tail" class="ed-input" title="气泡尖角方向">
+              <option value="br">尖角：右下（指向右侧皮套）</option>
+              <option value="bl">尖角：左下（指向左侧皮套）</option>
+              <option value="none">无尖角（圆角卡片）</option>
+            </select>
+            <label class="insp-mini">
+              <input id="insp-bub-show-ja" type="checkbox" />
+              <span>附带日文原文</span>
+            </label>
+            <label class="insp-mini">
+              <input id="insp-bub-show-host" type="checkbox" />
+              <span>主播中文也显示</span>
+            </label>
+            <label class="insp-mini" title="勾选后该气泡只在下方专属独立 OBS 源中弹出，不在整屏 /overlay 重复显示">
+              <input id="insp-bub-solo-only" type="checkbox" />
+              <span>仅独立源显示（防重影）</span>
+            </label>
+          </div>
+          <div class="insp-row insp-bub-source-bar">
+            <span class="insp-bub-src-tag">✦ 专属 OBS 源</span>
+            <select id="insp-bub-fit" class="ed-input" title="独立 OBS 浏览器源的排版方式">
+              <option value="box">铺满独立源（自由摆位）</option>
+              <option value="stage">保持 1920×1080 坐标</option>
+            </select>
+            <input id="insp-bub-url" class="ed-input insp-bub-url-input" type="text" readonly title="该气泡小组件唯一对应的 OBS 透明浏览器源 URL" />
+            <button id="btn-copy-bub-url" type="button" class="ed-btn primary">复制气泡源</button>
+            <button id="btn-preview-bub-url" type="button" class="ed-btn" title="新标签打开该独立透明气泡源的实时预览">预览</button>
+          </div>
         </div>
 
         <div id="insp-row-danmaku" style="display:none;flex-direction:column;gap:5px;">
@@ -534,6 +558,6 @@
   </div>
 
   <input id="hidden-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
-  <script type="module" src="/overlay.js"></script>
+  <script type="module" src="/overlay.js?v=20261227v8"></script>
 </body>
 </html>

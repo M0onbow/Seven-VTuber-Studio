@@ -2,8 +2,18 @@
 
 const params = new URLSearchParams(window.location.search);
 const IS_EDIT = params.get("edit") === "1";
+const SOLO_BUBBLE_ID = IS_EDIT ? "" : (params.get("bubble") || "").trim();
+const SOLO_SCENE_ID = IS_EDIT ? "" : (params.get("scene") || "").trim();
+const SOLO_FIT = (params.get("fit") || "box").trim().toLowerCase() === "stage" ? "stage" : "box";
+const IS_PREVIEW = params.get("preview") === "1";
+const IS_SOLO_BUBBLE = Boolean(SOLO_BUBBLE_ID);
+
 if (IS_EDIT) {
   document.body.classList.add("is-edit", "edit-mode");
+}
+if (IS_SOLO_BUBBLE) {
+  document.body.classList.add("solo-bubble-mode", SOLO_FIT === "stage" ? "solo-fit-stage" : "solo-fit-box");
+  document.title = `Seven 独立气泡源 · ${SOLO_BUBBLE_ID}`;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -214,6 +224,10 @@ window.addEventListener("unhandledrejection", (e) => {
 let stageScale = 1.0;
 
 function updateStageScale() {
+  if (IS_SOLO_BUBBLE && SOLO_FIT === "box") {
+    stageScale = 1.0;
+    return;
+  }
   const vp = $("stage-viewport");
   const scaleBox = $("stage-scale-box");
   const stage = $("stage");
@@ -834,6 +848,179 @@ function getCurrentScene() {
   return scenesConfig.scenes?.[scenesConfig.activeScene] || null;
 }
 
+const BUBBLE_PRESET_LABELS = {
+  blue_gold: "圣典白金",
+  seven_cobalt: "苍蓝圣典",
+  warm_gold: "暖金和风",
+  crimson: "朱红圣典",
+  bili_gray: "冷灰极简",
+  minimal: "透明无框",
+};
+
+function getBubbleDisplayName(item, idx = 0) {
+  const custom = String(item?.bubbleName || "").trim();
+  if (custom) return custom;
+  return `翻译气泡 #${idx + 1}`;
+}
+
+function getBubbleSourceUrl(item, sceneId = scenesConfig.activeScene, opts = {}) {
+  const fit = opts.fit || (item?.soloFit === "stage" ? "stage" : "box");
+  const qs = new URLSearchParams();
+  qs.set("bubble", item.id);
+  if (sceneId) qs.set("scene", sceneId);
+  if (fit === "stage") qs.set("fit", "stage");
+  if (opts.preview) qs.set("preview", "1");
+  return `${window.location.origin}/overlay?${qs.toString()}`;
+}
+
+function findSoloBubbleTarget(cfg = scenesConfig) {
+  if (!IS_SOLO_BUBBLE || !cfg?.scenes) return null;
+  const preferredId = SOLO_SCENE_ID || cfg.activeScene;
+  const preferredScene = preferredId ? cfg.scenes[preferredId] : null;
+  const hitPreferred = preferredScene?.items?.find(
+    (it) => it.type === "speech_bubble" && it.id === SOLO_BUBBLE_ID
+  );
+  if (hitPreferred) {
+    return { sceneId: preferredId, scene: preferredScene, item: hitPreferred };
+  }
+  for (const [sid, sc] of Object.entries(cfg.scenes)) {
+    const hit = sc?.items?.find((it) => it.type === "speech_bubble" && it.id === SOLO_BUBBLE_ID);
+    if (hit) return { sceneId: sid, scene: sc, item: hit };
+  }
+  return null;
+}
+
+async function copyTextWithFeedback(text, btn = null, toastMsg = "已复制专属气泡源 URL") {
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (_) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch (_) {}
+  }
+  if (btn) {
+    const orig = btn.dataset.origLabel || btn.textContent;
+    btn.dataset.origLabel = orig;
+    btn.textContent = ok ? "已复制 ✓" : "请手动复制";
+    clearTimeout(btn._copyResetTimer);
+    btn._copyResetTimer = setTimeout(() => {
+      btn.textContent = btn.dataset.origLabel || orig;
+    }, 1500);
+  }
+  showEditorToast(ok ? toastMsg : "自动复制受限，请手动 Ctrl+C");
+  return ok;
+}
+
+function buildSpeechBubbleBox(item, { isEdit = false, isPreview = false, bubbleIndex = 0 } = {}) {
+  const cs = Math.max(0.4, Math.min(3.0, Number(item.contentScale ?? 1.0)));
+  const box = document.createElement("div");
+  const preset = item.stylePreset || "blue_gold";
+  const tailDir = item.tailDir || "br";
+  box.className = `widget-box widget-speech-bubble widget-style-${preset} tail-${tailDir}`;
+  box.dataset.itemId = item.id;
+  box.dataset.showJa = item.showJa ? "1" : "0";
+  box.dataset.showHost = item.showHost ? "1" : "0";
+  box.style.setProperty("--cs", String(cs));
+  box.style.setProperty("--w-fs", `${item.fontSize || 22}px`);
+  box.style.fontFamily = resolveFontFamily(item);
+  box.style.fontSize = `${((item.fontSize || 22) * cs).toFixed(1)}px`;
+  box.style.color = item.color || (preset === "blue_gold" || preset === "seven_cobalt" ? "#213866" : "#f3f4f6");
+
+  const zhDiv = document.createElement("div");
+  zhDiv.className = "sb-zh";
+  const showSample = isEdit || isPreview;
+  zhDiv.textContent = showSample
+    ? (isEdit
+      ? "「翻译气泡预览」平时画画主要用 CSP 和 SAI，画得很认真的说。"
+      : `「${getBubbleDisplayName(item, bubbleIndex)} · 独立源预览」平时画画主要用 CSP 和 SAI，画得很认真的说。`)
+    : "";
+
+  const jaDiv = document.createElement("div");
+  jaDiv.className = "sb-ja";
+  if (showSample && item.showJa) {
+    jaDiv.textContent = "普段のお絵描きはシーエスピーとサイがメインですよ。";
+    jaDiv.classList.add("visible");
+  }
+  if (isPreview) {
+    box.classList.add("sb-preview-live");
+  }
+  box.appendChild(zhDiv);
+  box.appendChild(jaDiv);
+  return box;
+}
+
+function renderBubbleSourcesList() {
+  if (!IS_EDIT) return;
+  const panel = $("bubble-sources-panel");
+  const list = $("bubble-sources-list");
+  const countEl = $("bubble-sources-count");
+  if (!panel || !list) return;
+  const scene = getCurrentScene();
+  const bubbles = (scene?.items || []).filter((it) => it.type === "speech_bubble");
+  if (!bubbles.length) {
+    panel.style.display = "none";
+    list.innerHTML = "";
+    if (countEl) countEl.textContent = "0 个";
+    return;
+  }
+  panel.style.display = "block";
+  if (countEl) countEl.textContent = `${bubbles.length} 个`;
+  list.innerHTML = "";
+  bubbles.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = `bubble-src-row${item.id === selectedItemId ? " active" : ""}`;
+    row.dataset.itemId = item.id;
+    const displayName = getBubbleDisplayName(item, idx);
+    const presetName = BUBBLE_PRESET_LABELS[item.stylePreset || "blue_gold"] || item.stylePreset || "默认";
+    const fitLabel = item.soloFit === "stage" ? "1920坐标" : "铺满独立源";
+    const soloTag = item.soloOnly ? " · 仅独立源" : "";
+    const url = getBubbleSourceUrl(item, scenesConfig.activeScene);
+
+    const meta = document.createElement("div");
+    meta.className = "bubble-src-meta";
+    const title = document.createElement("div");
+    title.className = "bubble-src-title";
+    title.textContent = `${idx + 1}. ${displayName}`;
+    const sub = document.createElement("div");
+    sub.className = "bubble-src-sub";
+    sub.textContent = `${presetName} · ${fitLabel}${soloTag}`;
+    sub.title = url;
+    meta.appendChild(title);
+    meta.appendChild(sub);
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "ed-btn primary bubble-src-copy";
+    copyBtn.textContent = "复制源";
+    copyBtn.title = `复制「${displayName}」的专属 OBS 源：\n${url}`;
+    copyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectItem(item.id);
+      copyTextWithFeedback(url, copyBtn, `已复制「${displayName}」专属气泡源`);
+      if (pendingDirty || saveTimer !== null) saveScenesNow();
+    });
+
+    row.addEventListener("click", () => {
+      selectItem(item.id);
+    });
+    row.appendChild(meta);
+    row.appendChild(copyBtn);
+    list.appendChild(row);
+  });
+}
+
 function normalizeZOrder(scene) {
   if (!scene || !Array.isArray(scene.items)) return;
   scene.items.sort((a, b) => (a.zIndex || 1) - (b.zIndex || 1));
@@ -851,7 +1038,8 @@ function applyWidgetContentScale(el, item) {
   }
   const box = el.querySelector(".widget-box");
   if (!box) return;
-  box.style.fontSize = `${((item.fontSize || 14) * cs).toFixed(1)}px`;
+  box.style.setProperty("--cs", String(cs));
+  box.style.fontSize = `${((item.fontSize || (item.type === "speech_bubble" ? 22 : 14)) * cs).toFixed(1)}px`;
   if (item.type === "danmaku") {
     box.style.setProperty("--dm-scale", String(cs));
     box.style.setProperty("--dm-fs", `${((item.fontSize || 13) * cs).toFixed(1)}px`);
@@ -865,10 +1053,84 @@ function applyWidgetContentScale(el, item) {
   }
 }
 
+function _captureLiveSpeechMap() {
+  const map = new Map();
+  const now = Date.now();
+  document.querySelectorAll(".widget-speech-bubble.sb-live").forEach((bw) => {
+    const id = bw.dataset.itemId;
+    if (!id) return;
+    const rem = Math.max(800, (bw._hideAt || now + 3000) - now);
+    map.set(id, {
+      zh: bw.querySelector(".sb-zh")?.textContent || "",
+      ja: bw.querySelector(".sb-ja")?.textContent || "",
+      rem,
+    });
+  });
+  return map;
+}
+
+function _restoreLiveSpeech(box, item, liveMap) {
+  const prev = liveMap?.get(item.id);
+  if (!prev || !prev.zh) return;
+  const zhDiv = box.querySelector(".sb-zh");
+  const jaDiv = box.querySelector(".sb-ja");
+  if (zhDiv) zhDiv.textContent = prev.zh;
+  if (jaDiv) {
+    if (item.showJa && prev.ja && prev.ja !== prev.zh) {
+      jaDiv.textContent = prev.ja;
+      jaDiv.classList.add("visible");
+    } else {
+      jaDiv.textContent = "";
+      jaDiv.classList.remove("visible");
+    }
+  }
+  box.classList.add("sb-live");
+  box._hideAt = Date.now() + prev.rem;
+  clearTimeout(box._hideTimer);
+  box._hideTimer = setTimeout(() => box.classList.remove("sb-live"), prev.rem);
+}
+
 function renderStage() {
-  const scene = getCurrentScene();
   const stage = $("stage");
-  if (!scene || !stage) return;
+  const container = $("stage-items");
+  if (!stage || !container) return;
+
+  if (IS_SOLO_BUBBLE) {
+    const liveMap = _captureLiveSpeechMap();
+    const target = findSoloBubbleTarget(scenesConfig);
+    container.innerHTML = "";
+    if (target) {
+      const { scene, item } = target;
+      const bubbleIdx = Math.max(
+        0,
+        (scene.items || []).filter((it) => it.type === "speech_bubble").findIndex((it) => it.id === item.id)
+      );
+      stage.className = `theme-${scene.theme || "warm_gold"} solo-bubble-stage`;
+      const el = document.createElement("div");
+      el.className = "ov-item stage-item solo-bubble-item";
+      el.dataset.id = item.id;
+      el.style.opacity = String(item.opacity ?? 1);
+      if (SOLO_FIT === "stage") {
+        el.style.left = `${item.x ?? 50}%`;
+        el.style.top = `${item.y ?? 50}%`;
+        el.style.width = `${item.w || 23}%`;
+        el.style.height = `${item.h || 12}%`;
+        el.style.transform = `translate(-50%, -50%) rotate(${item.rot || 0}deg)`;
+      } else {
+        el.style.transform = item.rot ? `rotate(${item.rot}deg)` : "none";
+      }
+      const box = buildSpeechBubbleBox(item, { isEdit: false, isPreview: IS_PREVIEW, bubbleIndex: bubbleIdx });
+      _restoreLiveSpeech(box, item, liveMap);
+      el.appendChild(box);
+      container.appendChild(el);
+    }
+    lastRenderedStageKey = JSON.stringify(target ? { s: target.sceneId, i: target.item } : null);
+    return;
+  }
+
+  const scene = getCurrentScene();
+  if (!scene) return;
+  const liveMap = !IS_EDIT ? _captureLiveSpeechMap() : null;
 
   const theme = scene.theme || "warm_gold";
   stage.className = `theme-${theme}`;
@@ -889,12 +1151,14 @@ function renderStage() {
   applyZoneBackdrop($("stage-sidebar-bg"), scene.sidebarBg, scene.sidebarBgStyle);
   applyZoneBackdrop($("stage-bottom-bg"), scene.bottomBarBg, scene.bottomBarBgStyle);
 
-  const container = $("stage-items");
-  if (!container) return;
   container.innerHTML = "";
 
   normalizeZOrder(scene);
+  let bubbleIdxCounter = 0;
   for (const item of scene.items) {
+    if (!IS_EDIT && item.type === "speech_bubble" && item.soloOnly) {
+      continue;
+    }
     const el = document.createElement("div");
     el.className = "ov-item stage-item";
     if (IS_EDIT && item.id === selectedItemId) el.classList.add("selected");
@@ -917,6 +1181,28 @@ function renderStage() {
       txt.style.textAlign = align;
       txt.style.fontFamily = resolveFontFamily(item);
       el.appendChild(txt);
+    } else if (item.type === "speech_bubble") {
+      const bubbleIdx = bubbleIdxCounter++;
+      el.style.width = `${item.w || 23}%`;
+      el.style.height = `${item.h || 12}%`;
+      el.style.transform = `translate(-50%, -50%) rotate(${item.rot || 0}deg)`;
+      const box = buildSpeechBubbleBox(item, { isEdit: IS_EDIT, isPreview: false, bubbleIndex: bubbleIdx });
+      if (!IS_EDIT) _restoreLiveSpeech(box, item, liveMap);
+      el.appendChild(box);
+      if (IS_EDIT) {
+        const tag = document.createElement("div");
+        tag.className = "sb-source-tag";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = `源 #${bubbleIdx + 1} · ${getBubbleDisplayName(item, bubbleIdx)}`;
+        tag.appendChild(nameSpan);
+        if (item.soloOnly) {
+          const soloBadge = document.createElement("span");
+          soloBadge.className = "sb-tag-solo";
+          soloBadge.textContent = "仅独立源";
+          tag.appendChild(soloBadge);
+        }
+        el.appendChild(tag);
+      }
     } else if (WIDGET_TYPES.has(item.type)) {
       const cs = Math.max(0.4, Math.min(3.0, Number(item.contentScale ?? 1.0)));
       el.style.width = `${item.w || 18}%`;
@@ -967,22 +1253,6 @@ function renderStage() {
         box.dataset.vizFollow = item.vizFollowCover === false ? "0" : "1";
         box.dataset.vizColor = item.color || "#f5d08a";
         box.innerHTML = `<canvas class="viz-canvas"></canvas>`;
-      } else if (item.type === "speech_bubble") {
-        const tailDir = item.tailDir || "br";
-        box.classList.add(`tail-${tailDir}`);
-        box.dataset.showJa = item.showJa ? "1" : "0";
-        box.dataset.showHost = item.showHost ? "1" : "0";
-        const zhDiv = document.createElement("div");
-        zhDiv.className = "sb-zh";
-        zhDiv.textContent = IS_EDIT ? "「翻译气泡预览」平时画画主要用 CSP 和 SAI，画得很认真的说。" : "";
-        const jaDiv = document.createElement("div");
-        jaDiv.className = "sb-ja";
-        if (IS_EDIT && item.showJa) {
-          jaDiv.textContent = "普段のお絵描きはシーエスピーとサイがメインですよ。";
-          jaDiv.classList.add("visible");
-        }
-        box.appendChild(zhDiv);
-        box.appendChild(jaDiv);
       } else if (item.type === "clock") {
         box.innerHTML = `<div class="clock-now">00:00:00</div><div class="clock-uptime">LIVE 00:00:00</div>`;
       } else if (item.type === "marquee") {
@@ -1065,6 +1335,7 @@ function renderStage() {
   rebuildDanmakuList();
   updateAllMusicWidgets();
   updateAllClocks();
+  renderBubbleSourcesList();
   lastRenderedStageKey = JSON.stringify({
     a: scenesConfig.activeScene,
     s: scenesConfig.scenes?.[scenesConfig.activeScene],
@@ -1272,6 +1543,9 @@ function selectItem(id) {
   document.querySelectorAll(".ov-item").forEach((node) => {
     node.classList.toggle("selected", node.dataset.id === id);
   });
+  document.querySelectorAll(".bubble-src-row").forEach((row) => {
+    row.classList.toggle("active", row.dataset.itemId === id);
+  });
 
   const insp = $("item-inspector");
   const vp = $("stage-viewport");
@@ -1323,9 +1597,13 @@ function selectItem(id) {
     const isBub = item.type === "speech_bubble";
     $("insp-w-style").value = item.stylePreset || (isBub ? "blue_gold" : ((isEmbed || isViz) ? "minimal" : "warm_gold"));
     if (isBub) {
+      if ($("insp-bub-name")) $("insp-bub-name").value = item.bubbleName || "";
       if ($("insp-bub-tail")) $("insp-bub-tail").value = item.tailDir || "br";
       if ($("insp-bub-show-ja")) $("insp-bub-show-ja").checked = Boolean(item.showJa);
       if ($("insp-bub-show-host")) $("insp-bub-show-host").checked = Boolean(item.showHost);
+      if ($("insp-bub-solo-only")) $("insp-bub-solo-only").checked = Boolean(item.soloOnly);
+      if ($("insp-bub-fit")) $("insp-bub-fit").value = item.soloFit === "stage" ? "stage" : "box";
+      if ($("insp-bub-url")) $("insp-bub-url").value = getBubbleSourceUrl(item, scenesConfig.activeScene);
     }
     if ($("insp-w-music-theme")) {
       $("insp-w-music-theme").style.display = isMusic ? "inline-block" : "none";
@@ -1355,9 +1633,9 @@ function selectItem(id) {
     if ($("insp-w-fontsize-wrap")) $("insp-w-fontsize-wrap").style.display = (isEmbed || isViz) ? "none" : "flex";
     if ($("insp-w-fontsize")) {
       $("insp-w-fontsize").max = isDm ? "48" : "120";
-      $("insp-w-fontsize").value = String(item.fontSize || 14);
+      $("insp-w-fontsize").value = String(item.fontSize || (isBub ? 22 : 14));
     }
-    if ($("insp-w-fontsize-val")) $("insp-w-fontsize-val").textContent = String(item.fontSize || 14);
+    if ($("insp-w-fontsize-val")) $("insp-w-fontsize-val").textContent = String(item.fontSize || (isBub ? 22 : 14));
     const cscaleVal = Math.max(0.4, Math.min(3.0, Number(item.contentScale ?? 1.0)));
     if ($("insp-w-cscale")) $("insp-w-cscale").value = String(cscaleVal);
     if ($("insp-w-cscale-val")) $("insp-w-cscale-val").textContent = `${cscaleVal.toFixed(2)}x`;
@@ -1798,7 +2076,7 @@ function bindEditorControls() {
     const sc = getCurrentScene();
     if (!sc) return;
     pushUndo();
-    const id = `${type}_${Date.now()}`;
+    const id = `${type}_${Date.now()}_${Math.floor(Math.random() * 900 + 100)}`;
     sc.items.push({ id, type, rot: 0, opacity: 1.0, zIndex: sc.items.length + 1, ...defaults });
     renderStage();
     selectItem(id);
@@ -1808,9 +2086,25 @@ function bindEditorControls() {
   $("btn-add-danmaku")?.addEventListener("click", () => addWidget("danmaku", {
     x: 90.2, y: 29.0, w: 17.5, h: 48.0, fontSize: 13, fontFamily: "yahei", stylePreset: "seven_cobalt", bubbleOpacity: 0.86, color: "#f6f9ff",
   }));
-  $("btn-add-bubble")?.addEventListener("click", () => addWidget("speech_bubble", {
-    x: 76.0, y: 66.0, w: 23.0, h: 12.0, fontSize: 22, fontFamily: "yahei", stylePreset: "seven_cobalt", color: "#142e86", tailDir: "br", showJa: false, showHost: false,
-  }));
+  $("btn-add-bubble")?.addEventListener("click", () => {
+    const bubCount = (getCurrentScene()?.items || []).filter((i) => i.type === "speech_bubble").length;
+    addWidget("speech_bubble", {
+      bubbleName: `翻译气泡 ${bubCount + 1}`,
+      x: Number(Math.max(20, 76.0 - bubCount * 4.0).toFixed(1)),
+      y: Number(Math.max(18, 66.0 - bubCount * 5.5).toFixed(1)),
+      w: 23.0,
+      h: 12.0,
+      fontSize: 22,
+      fontFamily: "yahei",
+      stylePreset: "seven_cobalt",
+      color: "#142e86",
+      tailDir: "br",
+      showJa: false,
+      showHost: false,
+      soloOnly: false,
+      soloFit: "box",
+    });
+  });
   $("btn-add-music")?.addEventListener("click", () => addWidget("music", {
     x: 60.0, y: 93.0, w: 24.0, h: 8.5, fontSize: 15, fontFamily: "yahei", stylePreset: "seven_cobalt", musicTheme: "np_capsule", musicViz: "bars", color: "#ffffff",
   }));
@@ -1949,9 +2243,52 @@ function bindEditorControls() {
     editSelected((it) => { it.maxItems = v; });
   });
   $("insp-dm-fade")?.addEventListener("change", (e) => editSelected((it) => { it.fadeSec = parseInt(e.target.value, 10); }));
+  $("insp-bub-name")?.addEventListener("input", (e) => {
+    const sc = getCurrentScene();
+    const item = sc?.items?.find((i) => i.id === selectedItemId && i.type === "speech_bubble");
+    if (!item) return;
+    item.bubbleName = e.target.value;
+    const bubbles = (sc.items || []).filter((i) => i.type === "speech_bubble");
+    const bIdx = Math.max(0, bubbles.indexOf(item));
+    const tagSpan = document.querySelector(`.stage-item[data-id="${item.id}"] .sb-source-tag > span:first-child`);
+    if (tagSpan) tagSpan.textContent = `源 #${bIdx + 1} · ${getBubbleDisplayName(item, bIdx)}`;
+    renderBubbleSourcesList();
+    scheduleSave();
+  });
   $("insp-bub-tail")?.addEventListener("change", (e) => editSelected((it) => { it.tailDir = e.target.value; }));
   $("insp-bub-show-ja")?.addEventListener("change", (e) => editSelected((it) => { it.showJa = Boolean(e.target.checked); }));
   $("insp-bub-show-host")?.addEventListener("change", (e) => editSelected((it) => { it.showHost = Boolean(e.target.checked); }));
+  $("insp-bub-solo-only")?.addEventListener("change", (e) => editSelected((it) => { it.soloOnly = Boolean(e.target.checked); }));
+  $("insp-bub-fit")?.addEventListener("change", (e) => editSelected((it) => {
+    it.soloFit = e.target.value === "stage" ? "stage" : "box";
+  }));
+  $("insp-bub-url")?.addEventListener("focus", (e) => e.target.select());
+  $("insp-bub-url")?.addEventListener("click", (e) => e.target.select());
+  $("btn-copy-bub-url")?.addEventListener("click", (e) => {
+    const sc = getCurrentScene();
+    const item = sc?.items?.find((i) => i.id === selectedItemId && i.type === "speech_bubble");
+    if (!item) return;
+    const bubbles = (sc.items || []).filter((i) => i.type === "speech_bubble");
+    const bIdx = Math.max(0, bubbles.indexOf(item));
+    const url = getBubbleSourceUrl(item, scenesConfig.activeScene);
+    if ($("insp-bub-url")) $("insp-bub-url").value = url;
+    copyTextWithFeedback(url, e.currentTarget, `已复制「${getBubbleDisplayName(item, bIdx)}」专属气泡源`);
+    if (pendingDirty || saveTimer !== null) saveScenesNow();
+  });
+  $("btn-preview-bub-url")?.addEventListener("click", async () => {
+    const sc = getCurrentScene();
+    const item = sc?.items?.find((i) => i.id === selectedItemId && i.type === "speech_bubble");
+    if (!item) return;
+    const url = getBubbleSourceUrl(item, scenesConfig.activeScene, { preview: true });
+    if (pendingDirty || saveTimer !== null) {
+      const win = window.open("about:blank", "_blank");
+      await saveScenesNow();
+      if (win) win.location.href = url;
+      else window.open(url, "_blank", "noopener");
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  });
   $("insp-w-font")?.addEventListener("change", (e) => editSelected((it) => { it.fontFamily = e.target.value; }));
   $("insp-w-font-custom")?.addEventListener("input", (e) => editSelected((it) => { it.customFont = e.target.value; }));
   $("insp-w-fontsize")?.addEventListener("input", (e) => {
@@ -2068,19 +2405,21 @@ async function boot() {
     }
   } catch (_) {}
 
-  try {
-    const mr = await fetch("/api/music");
-    if (mr.ok) {
-      musicState = await mr.json();
-      updateAllMusicWidgets();
-    }
-  } catch (_) {}
+  if (!IS_SOLO_BUBBLE) {
+    try {
+      const mr = await fetch("/api/music");
+      if (mr.ok) {
+        musicState = await mr.json();
+        updateAllMusicWidgets();
+      }
+    } catch (_) {}
 
-  setInterval(updateAllClocks, 1000);
-  setInterval(pruneExpiredDanmaku, 1000);
-  if (!_vizRafStarted) {
-    _vizRafStarted = true;
-    requestAnimationFrame(_tickVisualizers);
+    setInterval(updateAllClocks, 1000);
+    setInterval(pruneExpiredDanmaku, 1000);
+    if (!_vizRafStarted) {
+      _vizRafStarted = true;
+      requestAnimationFrame(_tickVisualizers);
+    }
   }
   updateStageScale();
   window.addEventListener("resize", updateStageScale);
@@ -2089,7 +2428,7 @@ async function boot() {
   }
   syncEditorSidebar();
   renderStage();
-  rebuildDanmakuList();
+  if (!IS_SOLO_BUBBLE) rebuildDanmakuList();
 
   let overlayEs = null;
   let overlaySseTimer = null;
@@ -2116,15 +2455,24 @@ async function boot() {
         }
         if (!IS_EDIT && st.scenesConfig) {
           scenesConfig = st.scenesConfig;
-          const stageKey = JSON.stringify({
-            a: scenesConfig.activeScene,
-            s: scenesConfig.scenes?.[scenesConfig.activeScene],
-          });
-          if (stageKey !== lastRenderedStageKey) {
-            lastRenderedStageKey = stageKey;
-            renderStage();
+          if (IS_SOLO_BUBBLE) {
+            const target = findSoloBubbleTarget(scenesConfig);
+            const stageKey = JSON.stringify(target ? { s: target.sceneId, i: target.item } : null);
+            if (stageKey !== lastRenderedStageKey) {
+              lastRenderedStageKey = stageKey;
+              renderStage();
+            }
+          } else {
+            const stageKey = JSON.stringify({
+              a: scenesConfig.activeScene,
+              s: scenesConfig.scenes?.[scenesConfig.activeScene],
+            });
+            if (stageKey !== lastRenderedStageKey) {
+              lastRenderedStageKey = stageKey;
+              renderStage();
+            }
+            applyDanmakuConfig();
           }
-          applyDanmakuConfig();
         } else if (IS_EDIT && st.scenesConfig) {
           scenesConfig.danmaku = st.scenesConfig.danmaku || scenesConfig.danmaku;
           applyDanmakuConfig();
@@ -2150,6 +2498,7 @@ async function boot() {
       } catch (_) {}
     };
     es.addEventListener("danmaku_history", (ev) => {
+      if (IS_SOLO_BUBBLE) return;
       try {
         const arr = JSON.parse(ev.data);
         if (Array.isArray(arr)) {
@@ -2159,6 +2508,7 @@ async function boot() {
       } catch (_) {}
     });
     es.addEventListener("danmaku", (ev) => {
+      if (IS_SOLO_BUBBLE) return;
       try {
         const item = JSON.parse(ev.data);
         danmakuItems.push(item);
@@ -2167,16 +2517,19 @@ async function boot() {
       } catch (_) {}
     });
     es.addEventListener("danmaku_clear", () => {
+      if (IS_SOLO_BUBBLE) return;
       danmakuItems = [];
       rebuildDanmakuList();
     });
     es.addEventListener("music", (ev) => {
+      if (IS_SOLO_BUBBLE) return;
       try {
         musicState = JSON.parse(ev.data);
         updateAllMusicWidgets();
       } catch (_) {}
     });
     es.addEventListener("audio_fft", (ev) => {
+      if (IS_SOLO_BUBBLE) return;
       try {
         updateAudioSpectrum(JSON.parse(ev.data));
       } catch (_) {}
@@ -2190,10 +2543,10 @@ async function boot() {
         const holdMs = Math.round((typeof meta.bubbleHoldSec === "number" ? meta.bubbleHoldSec : 2.5) * 1000);
         const fallbackDur = Math.max(5500, Math.min(20000, zhTxt.length * 240 + holdMs + 2200));
 
-        // Prefer draggable speech_bubble widgets in the current scene if present
+        // Prefer draggable speech_bubble widgets in the current scene (or solo bubble mode)
         const bubWidgets = document.querySelectorAll(".widget-speech-bubble");
         const legacySub = $("avatar-subtitle");
-        if (bubWidgets.length > 0) {
+        if (IS_SOLO_BUBBLE || bubWidgets.length > 0) {
           if (legacySub) {
             clearTimeout(legacySub._hideTimer);
             legacySub.classList.remove("visible");
@@ -2201,6 +2554,7 @@ async function boot() {
           bubWidgets.forEach((bw) => {
             if (!globalEnabled || !zhTxt) {
               clearTimeout(bw._hideTimer);
+              bw._hideAt = 0;
               bw.classList.remove("sb-live");
               return;
             }
@@ -2220,9 +2574,21 @@ async function boot() {
               }
             }
             bw.classList.add("sb-live");
+            bw._hideAt = Date.now() + fallbackDur;
             clearTimeout(bw._hideTimer);
             bw._hideTimer = setTimeout(() => bw.classList.remove("sb-live"), fallbackDur);
           });
+          return;
+        }
+
+        // If the current scene explicitly has speech_bubble widgets but all are marked soloOnly,
+        // suppress legacy #avatar-subtitle fallback in full-screen /overlay to prevent duplicates.
+        const sceneHasAnyBubble = (getCurrentScene()?.items || []).some((it) => it.type === "speech_bubble");
+        if (sceneHasAnyBubble) {
+          if (legacySub) {
+            clearTimeout(legacySub._hideTimer);
+            legacySub.classList.remove("visible");
+          }
           return;
         }
 
@@ -2267,7 +2633,11 @@ async function boot() {
         document.querySelectorAll(".widget-speech-bubble").forEach((bw) => {
           if (!bw.classList.contains("sb-live")) return;
           clearTimeout(bw._hideTimer);
-          bw._hideTimer = setTimeout(() => bw.classList.remove("sb-live"), holdMs);
+          bw._hideAt = Date.now() + holdMs;
+          bw._hideTimer = setTimeout(() => {
+            bw._hideAt = 0;
+            bw.classList.remove("sb-live");
+          }, holdMs);
         });
         const sub = $("avatar-subtitle");
         if (sub && sub.classList.contains("visible")) {
@@ -2279,6 +2649,7 @@ async function boot() {
     es.addEventListener("avatar_speech_clear", () => {
       document.querySelectorAll(".widget-speech-bubble").forEach((bw) => {
         clearTimeout(bw._hideTimer);
+        bw._hideAt = 0;
         bw.classList.remove("sb-live");
       });
       const sub = $("avatar-subtitle");
