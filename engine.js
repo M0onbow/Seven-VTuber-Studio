@@ -96,7 +96,7 @@ const IS_OBS = urlParams.get("obs") === "1";
 const ssParam = parseFloat(urlParams.get("ss") || "");
 const obsSuperSample = Number.isFinite(ssParam)
   ? clamp(ssParam, 1, 2.5)
-  : (IS_OBS ? 1.5 : Math.min(window.devicePixelRatio || 1, 1.5));
+  : (IS_OBS ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25));
 if (IS_OBS) {
   document.body.className = "obs-mode";
 }
@@ -1111,23 +1111,34 @@ function applyStudioStatusUI(st) {
     $("input-gsv-timeout").value = String(st.gsvTimeoutSec);
   }
   if ($("chk-gsv-opt")) $("chk-gsv-opt").checked = st.gsvOptimizeRealtime !== false;
+  if ($("chk-gsv-failover")) $("chk-gsv-failover").checked = st.gsvAutoFailoverIgpu !== false;
 
-  // Live GSV.CPP / Edge-TTS fallback status bar
+  // Live GSV.CPP / Edge-TTS fallback status bar + active compute device
   const gsv = st.gsvStatus || null;
+  const gsvDevSel = $("select-gsv-device");
+  if (gsvDevSel && document.activeElement !== gsvDevSel) {
+    const cfgDev = (gsv && gsv.configuredDevice) || st.gsvDevice || "vulkan:0";
+    if ([...gsvDevSel.options].some((o) => o.value === cfgDev)) {
+      gsvDevSel.value = cfgDev;
+    }
+  }
   const gsvBadge = $("gsv-engine-badge");
   const gsvInfo = $("gsv-preset-info");
   if (gsvBadge) {
     const rt = String(st.avatarRuntimeEngine || "");
     gsvBadge.classList.remove("live", "warn");
     if (avEng === "gsv_cpp") {
-      if (rt.includes("兜底")) {
+      const devShort = gsv?.device === "vulkan:1"
+        ? "核显"
+        : (gsv?.device === "cpu" ? "CPU" : (gsv?.device === "vulkan:0:conservative" ? "独显保守" : "独显安全"));
+      if (rt.includes("兜底") || gsv?.watchdogPaused) {
         gsvBadge.textContent = "Edge-TTS 兜底";
         gsvBadge.classList.add("warn");
       } else if (gsv && gsv.ready) {
-        gsvBadge.textContent = "GSV.CPP 就绪";
+        gsvBadge.textContent = gsv.warming ? `GSV 预热中·${devShort}` : `GSV 就绪·${devShort}`;
         gsvBadge.classList.add("live");
       } else if (gsv && gsv.starting) {
-        gsvBadge.textContent = "GSV.CPP 启动中";
+        gsvBadge.textContent = `GSV 启动中·${devShort}`;
       } else {
         gsvBadge.textContent = "Edge-TTS 兜底";
         gsvBadge.classList.add("warn");
@@ -1141,8 +1152,11 @@ function applyStudioStatusUI(st) {
     if (gsv) {
       const zhP = gsv.zhPreset || "未匹配";
       const jaP = gsv.jaPreset || "未匹配";
-      const fb = st.avatarFallbackReason ? ` · 兜底原因: ${st.avatarFallbackReason}` : (gsv.lastError ? ` · ${gsv.lastError}` : "");
-      gsvInfo.textContent = `中:${zhP} · 日:${jaP}${fb}`;
+      const devTag = gsv.deviceLabel || gsv.device || "vulkan:0";
+      const foTag = gsv.failoverActive ? " · [已自动切核显保命]" : "";
+      const healTag = gsv.autoRestartCount > 0 ? ` · 自愈${gsv.autoRestartCount}次` : "";
+      const fb = st.avatarFallbackReason ? ` · 兜底: ${st.avatarFallbackReason}` : (gsv.lastError ? ` · ${gsv.lastError}` : "");
+      gsvInfo.textContent = `算力:${devTag}${foTag}${healTag} · 中:${zhP} · 日:${jaP}${fb}`;
       gsvInfo.title = gsvInfo.textContent;
     } else {
       gsvInfo.textContent = `当前引擎: ${st.avatarRuntimeEngine || avEng}`;
@@ -1940,10 +1954,23 @@ function drawLiveMouth(targetCtx, cx, cy, mouthOpen, mouthForm, alpha = 1) {
 
 let lastTime = performance.now();
 let lastTickErrTs = 0;
+let _cachedCorridor = { ts: 0, dockShiftNorm: 0, topBarShiftNorm: 0.015 };
 
-// Canvas 2D contextlost: do NOT call preventDefault() (unlike WebGL, 2D blocks auto-recovery if prevented!)
+function invalidateCorridorLayout() {
+  _cachedCorridor.ts = 0;
+}
+window.addEventListener("resize", invalidateCorridorLayout);
+
+// Canvas 2D contextlost/contextrestored: recover cleanly after any external GPU driver TDR reset
 canvas?.addEventListener("contextlost", () => {
   reportDebugLog("canvas_contextlost", { w: canvas.width, h: canvas.height });
+});
+canvas?.addEventListener("contextrestored", () => {
+  reportDebugLog("canvas_contextrestored", { w: canvas.width, h: canvas.height });
+  try {
+    canvas.width = 0;
+    resizeCanvas();
+  } catch (_) {}
 });
 
 function tick(now) {
@@ -1952,8 +1979,9 @@ function tick(now) {
     lastTime = now;
     return;
   }
-  // Cap console preview to ~60fps so 144Hz monitors don't starve OBS
-  if (!IS_OBS && now - lastTime < 15) return;
+  // Cap OBS avatar strictly to ~60fps (prevents 144Hz/165Hz double-work) and console preview to ~30fps to save RTX 5060 VRAM/GPU for games & OBS!
+  const minFrameMs = IS_OBS ? 15.5 : 32.0;
+  if (now - lastTime < minFrameMs) return;
   try {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
@@ -2057,31 +2085,41 @@ function tick(now) {
       focusX = 876;
       focusY = 1190;
     }
-    // In studio console (non-OBS), visually center Seven in the open stage corridor between any left rail and right dock without modifying OBS panX/panY!
-    const dockEl = !IS_OBS ? $("control-dock") : null;
-    const dockHidden = !dockEl || dockEl.classList.contains("collapsed");
+    // In studio console (non-OBS), visually center Seven in the open stage corridor without triggering 60Hz forced layout reflows!
     let dockShiftPx = 0;
     let topBarShiftPx = 0;
-    if (!IS_OBS && !dockHidden && window.innerWidth > 900) {
-      const vw = Math.max(window.innerWidth, 1);
-      const dockRect = dockEl.getBoundingClientRect();
-      const rightEdge = dockRect.width > 0 ? dockRect.left : vw;
-      let leftEdge = 0;
-      let hasTopBar = false;
-      for (const cid of ["status-bar", "quick-exp-bar", "ciel-ration-card"]) {
-        const el = $(cid);
-        if (!el || el.classList.contains("collapsed")) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0) continue;
-        if (r.width < vw * 0.42 && r.left < vw * 0.25) {
-          leftEdge = Math.max(leftEdge, r.right);
-        } else if (cid === "status-bar" && r.width > vw * 0.6 && r.top < 120) {
-          hasTopBar = true;
+    if (!IS_OBS) {
+      if (now - _cachedCorridor.ts > 450) {
+        _cachedCorridor.ts = now;
+        const dockEl = $("control-dock");
+        const dockHidden = !dockEl || dockEl.classList.contains("collapsed");
+        if (!dockHidden && window.innerWidth > 900) {
+          const vw = Math.max(window.innerWidth, 1);
+          const dockRect = dockEl.getBoundingClientRect();
+          const rightEdge = dockRect.width > 0 ? dockRect.left : vw;
+          let leftEdge = 0;
+          let hasTopBar = false;
+          for (const cid of ["status-bar", "quick-exp-bar", "ciel-ration-card"]) {
+            const el = $(cid);
+            if (!el || el.classList.contains("collapsed")) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (r.width < vw * 0.42 && r.left < vw * 0.25) {
+              leftEdge = Math.max(leftEdge, r.right);
+            } else if (cid === "status-bar" && r.width > vw * 0.6 && r.top < 120) {
+              hasTopBar = true;
+            }
+          }
+          const corridorCenter = (leftEdge + rightEdge) * 0.5;
+          _cachedCorridor.dockShiftNorm = (corridorCenter - vw * 0.5) / vw;
+          _cachedCorridor.topBarShiftNorm = hasTopBar ? 0.032 : 0.015;
+        } else {
+          _cachedCorridor.dockShiftNorm = 0;
+          _cachedCorridor.topBarShiftNorm = 0;
         }
       }
-      const corridorCenter = (leftEdge + rightEdge) * 0.5;
-      dockShiftPx = (corridorCenter - vw * 0.5) * (cw / vw);
-      topBarShiftPx = hasTopBar ? ch * 0.032 : ch * 0.015;
+      dockShiftPx = _cachedCorridor.dockShiftNorm * cw;
+      topBarShiftPx = _cachedCorridor.topBarShiftNorm * ch;
     }
     ctx.translate(cw * 0.5 + dockShiftPx + viewState.panXNorm * cw, ch * 0.5 + topBarShiftPx + viewState.panYNorm * ch);
     ctx.scale(baseScale, baseScale);
@@ -2666,8 +2704,16 @@ function bindUI() {
   $("btn-avatar-test-tts")?.addEventListener("click", () => runAvatarTtsTest("zh"));
   $("btn-avatar-test-ja")?.addEventListener("click", () => runAvatarTtsTest("ja"));
   $("btn-gsv-restart")?.addEventListener("click", async () => {
-    showToast("正在后台无窗口重启 GSV.CPP Vulkan 后端...");
+    showToast("正在后台无窗口重启 GSV.CPP 后端...");
     await fetch("/api/gsv/restart", { method: "POST" }).catch(() => {});
+  });
+  $("select-gsv-device")?.addEventListener("change", (e) => {
+    const dev = e.target.value || "vulkan:0";
+    showToast(`正在切换 GSV 算力至 ${dev} 并快速重启...`);
+    saveStudioConfig({ gsvDevice: dev });
+  });
+  $("chk-gsv-failover")?.addEventListener("change", (e) => {
+    saveStudioConfig({ gsvAutoFailoverIgpu: Boolean(e.target.checked) });
   });
   $("input-gsv-timeout")?.addEventListener("change", (e) => {
     saveStudioConfig({ gsvTimeoutSec: parseFloat(e.target.value) || 8.0 });
@@ -3205,9 +3251,13 @@ function bindUI() {
       $("quick-exp-bar")?.classList.remove("collapsed");
       $("ciel-ration-card")?.classList.remove("collapsed");
       dock.classList.remove("collapsed");
+      invalidateCorridorLayout();
+      setTimeout(invalidateCorridorLayout, 320);
       return;
     }
     dock.classList.toggle("collapsed");
+    invalidateCorridorLayout();
+    setTimeout(invalidateCorridorLayout, 320);
   };
   const toggleFullChrome = () => {
     const isNowCollapsed = !document.body.classList.contains("chrome-collapsed");
@@ -3216,6 +3266,8 @@ function bindUI() {
     $("quick-exp-bar")?.classList.toggle("collapsed", isNowCollapsed);
     $("ciel-ration-card")?.classList.toggle("collapsed", isNowCollapsed);
     document.body.classList.toggle("chrome-collapsed", isNowCollapsed);
+    invalidateCorridorLayout();
+    setTimeout(invalidateCorridorLayout, 320);
   };
   $("btn-toggle-dock")?.addEventListener("click", toggleRightDock);
   $("btn-restore-dock")?.addEventListener("click", toggleRightDock);

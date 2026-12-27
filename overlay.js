@@ -253,10 +253,17 @@ function updateStageScale() {
   document.documentElement.style.setProperty("--stage-scale-inv", (1 / stageScale).toFixed(3));
 }
 
-function _resizeCanvasHiDPI(canvas) {
-  const w = Math.max(1, Math.round(canvas.clientWidth || 160));
-  const h = Math.max(1, Math.round(canvas.clientHeight || 32));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+function _resizeCanvasHiDPI(canvas, nowMs = 0) {
+  // Cache clientWidth/clientHeight to avoid triggering layout reflow on every animation frame
+  if (!canvas._szTs || nowMs - canvas._szTs > 900 || !canvas._cw || !canvas._ch) {
+    canvas._cw = Math.max(1, Math.round(canvas.clientWidth || 160));
+    canvas._ch = Math.max(1, Math.round(canvas.clientHeight || 32));
+    canvas._szTs = nowMs || performance.now();
+  }
+  const w = canvas._cw;
+  const h = canvas._ch;
+  // In OBS broadcast mode (!IS_EDIT), stage is native 1920x1080 -> 1x DPR avoids 4x GPU fill overhead
+  const dpr = IS_EDIT ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
   const pw = Math.round(w * dpr);
   const ph = Math.round(h * dpr);
   if (canvas.width !== pw || canvas.height !== ph) {
@@ -285,8 +292,10 @@ function _drawBarsCanvas(ctx, w, h, bars, peaks, accent, gain) {
   }
 
   ctx.save();
-  ctx.shadowColor = isDefaultGold ? "#69b6ff" : accent;
-  ctx.shadowBlur = Math.min(12, h * 0.28);
+  if (IS_EDIT) {
+    ctx.shadowColor = isDefaultGold ? "#69b6ff" : accent;
+    ctx.shadowBlur = Math.min(10, h * 0.24);
+  }
   for (let i = 0; i < n; i++) {
     const v = Math.max(0.04, Math.min(1.0, bars[i] * gain));
     const bh = Math.max(2, v * (h - 4));
@@ -346,8 +355,10 @@ function _drawWaveCanvas(ctx, w, h, bars, accent, gain) {
   ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
   ctx.strokeStyle = accent;
   ctx.lineWidth = Math.max(1.8, Math.min(3.2, h * 0.06));
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = 10;
+  if (IS_EDIT) {
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 8;
+  }
   ctx.stroke();
   ctx.restore();
 }
@@ -365,8 +376,10 @@ function _drawRingCanvas(ctx, w, h, bars, accent, gain, innerRatio = 0.34) {
   ctx.strokeStyle = accent;
   ctx.lineCap = "round";
   ctx.lineWidth = Math.max(1.6, (2 * Math.PI * baseR) / (rays * 2.2));
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = 9;
+  if (IS_EDIT) {
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 8;
+  }
 
   for (let i = 0; i < rays; i++) {
     // Symmetric mapping so bass & mids wrap harmoniously around the circle
@@ -389,12 +402,16 @@ function _drawRingCanvas(ctx, w, h, bars, accent, gain, innerRatio = 0.34) {
 
 let _vizRafStarted = false;
 let _vizWasSilent = false;
+let _vizLastDrawTs = 0;
 
 function _tickVisualizers() {
   requestAnimationFrame(_tickVisualizers);
   if (document.hidden) return;
-  try {
   const now = performance.now();
+  // Cap spectrum visualizer repaints to smooth 30fps (prevents 144Hz/165Hz GPU compositor pressure in OBS CEF)
+  if (now - _vizLastDrawTs < 32) return;
+  _vizLastDrawTs = now;
+  try {
   const stale = now - _vizLastPacketTs > 1200;
   const showIdleDemo = IS_EDIT && (!_vizActive || stale);
 
@@ -434,7 +451,7 @@ function _tickVisualizers() {
     if (mode === "ring") {
       const c = box.querySelector(".np-ring-canvas");
       if (!c) return;
-      const { w, h, dpr } = _resizeCanvasHiDPI(c);
+      const { w, h, dpr } = _resizeCanvasHiDPI(c, now);
       const ctx = c.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -442,7 +459,7 @@ function _tickVisualizers() {
     } else {
       const c = box.querySelector(".np-spec-canvas");
       if (!c) return;
-      const { w, h, dpr } = _resizeCanvasHiDPI(c);
+      const { w, h, dpr } = _resizeCanvasHiDPI(c, now);
       const ctx = c.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -464,7 +481,7 @@ function _tickVisualizers() {
     const gain = Math.max(0.4, Math.min(3.0, Number(box.dataset.vizGain || 1.2)));
     const follow = box.dataset.vizFollow !== "0";
     const accent = follow ? coverAccent : (box.dataset.vizColor || "#f5d08a");
-    const { w, h, dpr } = _resizeCanvasHiDPI(c);
+    const { w, h, dpr } = _resizeCanvasHiDPI(c, now);
     const ctx = c.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);

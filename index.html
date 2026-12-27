@@ -283,8 +283,15 @@
               <option value="sapi">Windows 本地 SAPI（离线）</option>
             </select>
             <div id="avatar-tts-gsv-row" class="stack">
+              <select id="select-gsv-device" aria-label="GSV 推理算力设备" title="打 3A/DX12 重负载游戏时可随时切至 Intel 核显实现零独显抢占">
+                <option value="vulkan:0">RTX 独显安全模式 (vulkan:0 · 禁高危CoopMat2 · ~1s)</option>
+                <option value="vulkan:1">Intel 核显防黑屏模式 (vulkan:1 · 0独显占用 · ~5s)</option>
+                <option value="vulkan:0:conservative">RTX 独显保守模式 (禁全部CoopMat · 稳健优先)</option>
+                <option value="cpu">纯 CPU 模式 (8线程 · 完全不碰显卡)</option>
+              </select>
               <label class="number-row">超时兜底（秒）<input id="input-gsv-timeout" type="number" min="3" max="30" step="1" value="8"></label>
               <label class="check"><input id="chk-gsv-opt" type="checkbox" checked>实时提速(v5turbo+cut0)</label>
+              <label class="check" title="当独显因游戏满载导致 GSV 5分钟内连续超时/崩溃2次时，自动热切至 Intel 核显保命并继续出声"><input id="chk-gsv-failover" type="checkbox" checked>独显异常时自动切核显保命（防黑屏）</label>
             </div>
             <div id="avatar-tts-extra-box" class="stack" style="display:none">
               <input id="input-avatar-api-url" type="text" placeholder="接口地址，如本地 TTS 服务地址">

@@ -154,6 +154,8 @@ DEFAULT_STUDIO_CONFIG: Dict[str, Any] = {
     "avatarEngine": "gsv_cpp",  # "gsv_cpp" | "edge" | "gptsovits" | "http_tts" | "openai_tts" | "sapi"
     "gsvRoot": DEFAULT_GSV_ROOT,
     "gsvPort": 9880,
+    "gsvDevice": "vulkan:0",  # "vulkan:0" (RTX Safe) | "vulkan:1" (Intel iGPU) | "vulkan:0:conservative" | "cpu"
+    "gsvAutoFailoverIgpu": True,  # Auto-failover to Intel iGPU after repeated dGPU hangs
     "gsvTimeoutSec": 8.0,
     "gsvOptimizeRealtime": True,
     "avatarApiUrl": "http://127.0.0.1:9880/tts",
@@ -706,20 +708,21 @@ class StudioAIProxy:
                     self._drain_queues_locked()
             for k in (
                 "autoHostSpeak", "subtitleEnabled", "bubbleEnabled", "bubbleShowJa", "bubbleShowHost",
-                "bubbleOnObsAvatar", "monitorAvatarInDock", "aiReplyGift", "aiReplySc", "gsvOptimizeRealtime",
+                "bubbleOnObsAvatar", "monitorAvatarInDock", "aiReplyGift", "aiReplySc",
+                "gsvOptimizeRealtime", "gsvAutoFailoverIgpu",
             ):
                 if k in patch:
                     self._cfg[k] = bool(patch[k])
-                    if k == "gsvOptimizeRealtime":
+                    if k in ("gsvOptimizeRealtime", "gsvAutoFailoverIgpu"):
                         gsv_changed = True
             for k in (
-                "hostSpeakMode", "hostPrefix", "avatarEngine", "gsvRoot", "avatarApiUrl", "avatarModel",
+                "hostSpeakMode", "hostPrefix", "avatarEngine", "gsvRoot", "gsvDevice", "avatarApiUrl", "avatarModel",
                 "avatarVoice", "avatarRefAudio", "avatarPromptText", "avatarPromptLang",
                 "aiProvider", "aiBaseUrl", "aiModel", "aiPersona",
             ):
                 if k in patch and patch[k] is not None:
                     self._cfg[k] = str(patch[k]).strip()
-                    if k == "gsvRoot":
+                    if k in ("gsvRoot", "gsvDevice"):
                         gsv_changed = True
             if "hostUids" in patch:
                 raw_u = patch["hostUids"]
@@ -771,8 +774,16 @@ class StudioAIProxy:
             with self._lock:
                 gr = self._cfg.get("gsvRoot")
                 gp = self._cfg.get("gsvPort")
+                gdev = self._cfg.get("gsvDevice", "vulkan:0")
                 gopt = self._cfg.get("gsvOptimizeRealtime", True)
-            self._gsv_manager.update_options(gsv_root=gr, port=gp, optimize_realtime=gopt)
+                gfo = self._cfg.get("gsvAutoFailoverIgpu", True)
+            self._gsv_manager.update_options(
+                gsv_root=gr,
+                port=gp,
+                optimize_realtime=gopt,
+                device=gdev,
+                auto_failover_igpu=gfo,
+            )
 
         if mode_changed and self._on_mode_change:
             try:

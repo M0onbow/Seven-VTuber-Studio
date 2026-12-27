@@ -991,8 +991,9 @@ GSV_MANAGER = GsvManager(
     app_dir=APP_DIR,
     gsv_root=str(_init_studio_cfg.get("gsvRoot") or DEFAULT_GSV_ROOT),
     port=int(_init_studio_cfg.get("gsvPort") or 9880),
-    device="vulkan",
+    device=str(_init_studio_cfg.get("gsvDevice") or "vulkan:0"),
     optimize_realtime=bool(_init_studio_cfg.get("gsvOptimizeRealtime", True)),
+    auto_failover_igpu=bool(_init_studio_cfg.get("gsvAutoFailoverIgpu", True)),
     on_status=_on_gsv_status,
 )
 
